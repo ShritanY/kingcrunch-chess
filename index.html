@@ -485,7 +485,7 @@ body{margin:0}
   <section class="screen" id="s-game" hidden>
     <div class="bar"><button class="back" type="button" data-back="games"><svg aria-hidden="true"><use href="#chev-l"/></svg>Games</button><span class="mono foot" id="gdAcc"></span></div>
     <div class="headblock"><h1 id="gdHead"></h1><div class="mono foot" id="gdSub"></div></div>
-    <div class="replay" id="gdReplay" hidden></div><div class="rows" id="gdBody"></div><div class="review" id="gdReview"></div><a class="row solo" id="gdOpen" hidden style="min-height:52px"><span class="t"><span></span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
+    <div class="replay" id="gdReplay" hidden></div><div class="rows" id="gdBody"></div><div class="review" id="gdReview"></div><a class="row solo" id="gdCC" hidden target="_blank" rel="noopener" style="min-height:52px"><span class="t"><span>Open this game on chess.com</span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a><a class="row solo" id="gdOpen" hidden style="min-height:52px"><span class="t"><span></span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
     <div class="thumb"><button class="btn" type="button" id="gdDone">Done</button><button class="quiet" type="button" id="gdDel">Remove game</button></div>
   </section>
 
@@ -1266,7 +1266,7 @@ function renderReplay(g){
   else marks=(g.moments||[]).filter(m=>typeof m.ply==='number'&&m.ply<n).map(m=>{ const i=m.ply+1; return `<circle cx="${x(i).toFixed(1)}" cy="${y(rp.ev[i]).toFixed(1)}" r="3.6" fill="${m.who==='you'?'var(--err)':'var(--foot)'}" stroke="var(--surface)" stroke-width="1.5"/>`; }).join('');
   const cnt={you:{},opp:{}}; if(cl) for(let i=1;i<=n;i++){ const k=mineP(i)?'you':'opp'; cnt[k][cl[i-1]]=(cnt[k][cl[i-1]]||0)+1; }
   const bmOk=!!rp.bm, rateBox=`<div class="rate"><p class="mono foot">${cl?'This game was rated by the older, quicker engine. Re-check it for best-move arrows and sharper ratings.':'This game was reviewed before move ratings existed.'}</p><button class="btn sec" type="button" id="gRate">${cl?'Re-check this game':'Rate every move'}</button><div class="prog" id="gRateP" hidden><i></i></div></div>`;
-  const qual=cl?`<div class="qual" role="table" aria-label="Move ratings"><div class="hd"><span>Rating</span><span class="n">You</span><span class="n">Them</span></div>${QORDER.map(c=>`<div class="q" data-c="${c}" role="row"><span><i style="background:${Q[c].col}">${Q[c].glyph}</i>${Q[c].name}</span><span class="n">${cnt.you[c]||0}</span><span class="n">${cnt.opp[c]||0}</span></div>`).join('')}</div>${bmOk?'':rateBox}`
+  const qual=cl?`<div class="qual" role="table" aria-label="Move ratings"><div class="hd"><span>Rating (this app’s engine)</span><span class="n">You</span><span class="n">Them</span></div>${QORDER.map(c=>`<div class="q" data-c="${c}" role="row"><span><i style="background:${Q[c].col}">${Q[c].glyph}</i>${Q[c].name}</span><span class="n">${cnt.you[c]||0}</span><span class="n">${cnt.opp[c]||0}</span></div>`).join('')}</div>${bmOk?'':rateBox}`
     :rateBox;
   box.innerHTML=`<div class="section" style="margin:0"><span>Advantage, move by move</span><span class="mono foot">Drag to replay</span></div>
   <svg class="graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Advantage over the game. Drag to replay.">
@@ -1345,7 +1345,8 @@ function renderGame(idx){
   if(g.fresh){ delete g.fresh; save(); }
   $('gdHead').textContent=(g.res==='W'?'Win':g.res==='L'?'Loss':'Draw')+' vs '+(g.vs||'opponent');
   const dt=D(g.d); $('gdSub').textContent=[DAYS[dayIdx(dt)]+' '+fmtD(dt),g.tc,g.opening].filter(Boolean).join(', ');
-  $('gdAcc').textContent=g.acc?'Accuracy '+g.acc:'';
+  $('gdAcc').textContent=typeof g.ccAcc==='number'?'chess.com accuracy '+g.ccAcc.toFixed(1):g.acc?'Accuracy '+g.acc:'';
+  { const a=$('gdCC'), u=g.link&&/^https:\/\/www\.chess\.com\/game\/(live|daily)\/\d+$/.test(g.link)?g.link.replace('/game/','/analysis/game/')+'?tab=review':''; a.hidden=!u; if(u){ a.href=u; a.querySelector('.t .mono').textContent=typeof g.ccAcc==='number'?'chess.com rated you '+g.ccAcc.toFixed(1)+(typeof g.ccOpp==='number'?', them '+g.ccOpp.toFixed(1):'')+'. Their move labels are there.':'See chess.com’s own move labels for this game.'; } }
   const body=$('gdBody'); body.innerHTML='';
   const flip=g.side==='b'||(!g.side&&g.moments&&g.moments[0]&&/…/.test(g.moments.find(m=>m.who==='you')?.move||''));
   const bmAll=g.bm?g.bm.split(' '):null;
@@ -1593,6 +1594,7 @@ async function reviewGame(){
   afterReview();
 }
 /* The analysis itself, with no screen attached: the paste box and the background reviewer both use it */
+function ccOf(url,k){ if(!url||typeof inbox==='undefined') return undefined; const it=inbox.find(x=>x.url===url); return it&&it.cc&&typeof it.cc[k]==='number'?it.cc[k]:undefined; }
 async function buildReview(c,side,prog,link){
   prog=prog||{};
   const h=c.header(), moves=c.history({verbose:true});
@@ -1622,7 +1624,7 @@ async function buildReview(c,side,prog,link){
   if(!out||typeof out.review!=='string') out={reason:W.reason,lesson:W.lesson,review:W.review};
   const reason=REASONS.concat(['Won cleanly']).includes(out.reason)?out.reason:(res==='W'?'Won cleanly':'Missed tactic');
   const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:h.Link||link||'',
-    acc:facts.yourAccuracy,bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||''}))};
+    acc:facts.yourAccuracy,ccAcc:ccOf(h.Link||link,0),ccOpp:ccOf(h.Link||link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||''}))};
   if(K){ ['d','vs','tc','res','side','opening','link'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
   entry.key=entry.link||[entry.d,entry.vs,entry.res,moves.length,moves.slice(0,8).map(x=>x.san).join('')].join('|');
   const dup=S.games.some(x=>(x.key||x.link)===entry.key);
@@ -1761,11 +1763,15 @@ async function pull(force){
       const tl=tasksFor(t), md=S.days[t]||{}, pi=tl.findIndex(x=>x[2]==='play');
       if(pi>=0&&!md[pi]) toggleTask(t,pi,tl.length,true);
     }
+    /* chess.com includes accuracy in its public data only for games reviewed on chess.com */
+    const byLink={}; S.games.forEach(x=>{ if(x.link) byLink[x.link]=x; });
+    let ccN=0; mine.forEach(g=>{ const e=byLink[g.url]; if(!e||!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
+      const a=g.accuracies[side], b=g.accuracies[o]; if(typeof a==='number'&&(e.ccAcc!==a||e.ccOpp!==b)){ e.ccAcc=a; e.ccOpp=b; ccN++; } });
     const logged=new Set(S.games.map(g=>g.link).filter(Boolean));
     inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!logged.has(g.url)&&g.pgn)
       .sort((a,b)=>b.end_time-a.end_time).slice(0,12)
       .map(g=>{ const side=g.white.username.toLowerCase()===me?'w':'b', you=side==='w'?g.white:g.black, opp=side==='w'?g.black:g.white;
-        return {url:g.url,pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),side,res:resultFor(you.result),vs:opp.username}; });
+        return {url:g.url,pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
     ls.set('kc-inbox',JSON.stringify(inbox)); ls.set('kc-pulled',String(Date.now()));
     save(); setSync('Updated just now.');
   }catch(e){
