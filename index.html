@@ -1143,7 +1143,7 @@ $('pzBoard').addEventListener('click',pzSquare);
 $('pzHint').onclick=()=>{ if(!pz||pz.done) return; pz.miss=true; pz.hint=pz.sol[pz.i].slice(0,2); pz.sel=null; pzSay('Move the highlighted piece.'); pzRender(); };
 $('pzShow').onclick=pzPlayOut;
 $('pzNext').onclick=()=>pzLoad();
-function renderPuzzle(id){ const a=id||'mix'; if(pz&&a===pzAngle&&!pz.done){ pzRender(); return; } pzAngle=a; pzLoad(); }
+function renderPuzzle(id){ const a=id||'mix'; if(a===pzAngle&&((pz&&!pz.done)||(!pz&&pzBusy))){ if(pz) pzRender(); return; } pzAngle=a; pzLoad(); }
 
 
 const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
@@ -1695,7 +1695,8 @@ const fontsReady=document.fonts&&document.fonts.ready?Promise.race([document.fon
 let dataReady; const dataP=new Promise(r=>dataReady=r); setTimeout(()=>dataReady(),900);
 Promise.all([fontsReady,dataP]).then(settle);
 
-function renderVisible(){ if(cur) renderScreen(screenOf(location.hash.slice(1)||'home')); }
+/* background updates refresh lists, never a board the player is using */
+function renderVisible(){ if(!cur) return; const sc=screenOf(location.hash.slice(1)||'home'); if(['puzzle','open','game','review','session'].includes(sc.name)) return; renderScreen(sc); }
 if(window.claude) $('bkSave').hidden=true;
 window.addEventListener('error',e=>{ toast('Something went wrong: '+(e.message||'unknown')); });
 let lastDay=today();
