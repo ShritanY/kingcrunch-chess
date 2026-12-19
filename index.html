@@ -76,6 +76,13 @@ body.tabs .screen{min-height:calc(100dvh - 98px - env(safe-area-inset-top,0px) -
 .week a.done{background:var(--ink);color:var(--on-ink)}
 .week a.today{outline:1.5px solid var(--ink);outline-offset:2px}
 .week a.future{color:var(--foot)}
+.week a{position:relative}
+.week a .pm{position:absolute;top:3px;right:4px;font:400 .55rem/1 var(--mono);font-style:normal;letter-spacing:0}
+.wkkey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.62rem;color:var(--foot)}
+.wkkey span{display:inline-flex;align-items:center;gap:6px}
+.wkkey .k{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:3px;background:var(--sq-l);font:400 .5rem/1 var(--mono);font-style:normal}
+.wkkey .k.done{background:var(--ink);color:var(--on-ink)}
+.wkkey .k.today{background:none;outline:1.5px solid var(--ink);outline-offset:1px}
 .field{width:100%;border:1.5px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);font:400 16px/1.5 var(--head);padding:14px}
 .field:focus{outline:none;border-color:var(--ink)}
 .note{white-space:pre-wrap;font:400 .98rem/1.6 var(--head);padding:14px;border-radius:14px;background:var(--surface)}
@@ -422,6 +429,7 @@ body{margin:0}
     <div class="headblock" style="gap:10px">
       <div class="section"><span>Last 14 days</span><span id="stkLbl" style="color:var(--ink)"></span></div>
       <nav class="week" id="week" aria-label="Days you played, last 14 days"></nav>
+      <div class="wkkey mono" aria-hidden="true"><span><i class="k done">2</i>Played (number of games)</span><span><i class="k"></i>No games</span><span><i class="k today"></i>Today</span></div>
     </div>
     <div class="headblock" style="gap:10px">
       <div class="section"><span>Today</span><span id="todaySrc"></span></div>
@@ -762,7 +770,7 @@ function renderHome(){
   for(let k=0;k<14;k++){ const x=new Date(first); x.setDate(first.getDate()+k); const ds=iso(x), a=document.createElement('a'), n=nPlayed(playedOn(ds));
     a.className=[ds===t?'today':'',n?'done':''].join(' ').trim(); a.href='#day-'+ds;
     a.setAttribute('aria-label',DAYS[dayIdx(x)]+' '+fmtD(x)+(n?', played '+n+(n===1?' game':' games'):', no games'));
-    a.innerHTML='<span>'+DAYS[dayIdx(x)][0]+'</span><b>'+x.getDate()+'</b>'; wk.append(a); }
+    a.innerHTML='<span>'+DAYS[dayIdx(x)][0]+'</span><b>'+x.getDate()+'</b>'+(n?'<i class="pm" aria-hidden="true">'+(n>9?'9+':n)+'</i>':''); wk.append(a); }
   $('stkLbl').textContent=st?st+' day streak':'No streak yet';
   $('goalTag').textContent=goalText();
   $('todaySrc').textContent=typeof pull==='function'?'From chess.com':'From your reviews';
@@ -1461,30 +1469,31 @@ function targetsFrom(fenAfter,sq){ try{ const c=new Chess(); if(!c.load(flipTurn
   return out; }catch(e){ return []; } }
 function nameTargets(t,mine){ const own=mine?'your ':'the '; const k=t.find(x=>x.p==='k'), rest=t.filter(x=>x.p!=='k').sort((a,b)=>QV[b.p]-QV[a.p]);
   if(k) return (mine?'your king':'the king')+' and '+own+PN[rest[0].p];
-  return own+PN[rest[0].p]+' and '+(rest[1].p===rest[0].p?(mine?'your other ':'the other '):own)+PN[rest[1].p]; }
+  if(rest[1].p===rest[0].p) return (mine?'both of your ':'both ')+PN[rest[0].p]+'s';
+  return own+PN[rest[0].p]+' and '+own+PN[rest[1].p]; }
 const missedMate=r=>!!(r.mateAvail&&r.mateAvail<=6&&!r.keptMate&&!r.isBest);
 function explainMove(r){
   const tag=r.no+(r.turn==='w'?'.':'…')+r.san, to=r.pu.slice(2,4);
   const replySan=r.reply?(sanLine(r.fenAfter,[r.reply],1)[0]||''):'', replyTxt=replySan?numbered(r.fenAfter,[replySan]):'';
   const bestTxt=r.best?numbered(r.fenBefore,[r.best]):'';
-  if(missedMate(r)) return {k:'missedMate',why:`${tag} missed mate in ${r.mateAvail}.`,fix:r.pv&&r.pv.length?'The mate was '+numbered(r.fenBefore,r.pv.slice(0,Math.min(r.pv.length,2*r.mateAvail-1)))+'.':''};
-  if(r.oppMate>0&&!(r.preMate<0)) return {k:'allowedMate',why:`${tag} allows a forced mate${replyTxt?', starting with '+replyTxt:''}.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
+  if(missedMate(r)) return {k:'missedMate',why:`${tag} missed a mate in ${r.mateAvail}.`,fix:r.pv&&r.pv.length?'The mate was '+numbered(r.fenBefore,r.pv.slice(0,Math.min(r.pv.length,2*r.mateAvail-1)))+'.':''};
+  if(r.oppMate>0&&!(r.preMate<0)) return {k:'allowedMate',why:`${tag} allowed a forced mate${replyTxt?', starting with '+replyTxt:''}.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
   const rc=r.reply?captureGain(r.fenAfter,r.reply):null, pc=captureGain(r.fenBefore,r.uci||r.pu), took=pc?QV[pc.piece]:0;
   if(rc&&rc.gain-took>=2&&rc.piece!=='p'){
-    if(rc.sq===to) return {k:'hungMoved',why:`${tag} put your ${PN[rc.piece]} where ${replyTxt} wins it.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
+    if(rc.sq===to) return {k:'hungMoved',why:`${tag} put your ${PN[rc.piece]} on a square where ${replyTxt} wins it.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
     const was=captureGain(flipTurn(r.fenBefore),r.reply);
     if(was&&was.gain>=2) return {k:'hungLeft',why:`${tag} left your ${PN[rc.piece]} on ${rc.sq} hanging, and ${replyTxt} wins it.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
     return {k:'hungUndefended',why:`${tag} let ${replyTxt} win your ${PN[rc.piece]} on ${rc.sq}.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
   }
   const bc=r.bu?captureGain(r.fenBefore,r.bu):null;
-  if(bc&&bc.gain>=2&&bc.gain-(pc?Math.max(0,pc.gain):0)>=2) return {k:'missedCapture',why:`${tag} missed ${bestTxt}, which wins ${bc.gain>=QV[bc.piece]?'a '+PN[bc.piece]+' for free':'material on '+bc.sq}.`,fix:''};
+  if(bc&&bc.gain>=2&&bc.gain-(pc?Math.max(0,pc.gain):0)>=2) return {k:'missedCapture',why:`${tag} missed ${bestTxt}, which wins ${bc.gain>=QV[bc.piece]?(bc.piece==='q'?'the queen':'a '+PN[bc.piece])+' for free':'material on '+bc.sq}.`,fix:''};
   if(r.bu){ try{ const c=new Chess(r.fenBefore), mv=uciMove(c,r.bu); if(mv){ const t=targetsFrom(c.fen(),mv.to);
-    if(t.length>=2) return {k:'missedFork',why:`${tag} missed ${bestTxt}, hitting ${nameTargets(t,false)} at once.`,fix:''}; } }catch(e){} }
+    if(t.length>=2) return {k:'missedFork',why:`${tag} missed ${bestTxt}, which attacks ${nameTargets(t,false)} at once.`,fix:''}; } }catch(e){} }
   if(r.reply){ try{ const c=new Chess(r.fenAfter), mv=uciMove(c,r.reply); if(mv){ const t=targetsFrom(c.fen(),mv.to);
-    if(t.length>=2) return {k:'allowedFork',why:`${tag} allows ${replyTxt}, hitting ${nameTargets(t,true)} at once.`,fix:bestTxt?'Better was '+bestTxt+'.':''}; } }catch(e){} }
-  if(rc&&rc.gain-took>=1) return {k:'lostPawn',why:`${tag} loses ${rc.piece==='p'?'a pawn':'material'} to ${replyTxt}.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
+    if(t.length>=2) return {k:'allowedFork',why:`${tag} allowed ${replyTxt}, which attacks ${nameTargets(t,true)} at once.`,fix:bestTxt?'Better was '+bestTxt+'.':''}; } }catch(e){} }
+  if(rc&&rc.gain-took>=1) return {k:'lostPawn',why:`${tag} lost ${rc.piece==='p'?'a pawn':'material'} to ${replyTxt}.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
   const big=Math.abs(r.beforeU)>=9000||Math.abs(r.afterU)>=9000;
-  return {k:'other',why:big?`${tag} went from ${fmtEval(r.beforeU)} to ${fmtEval(r.afterU)}.`:`${tag} cost you about ${((r.beforeU-r.afterU)/100).toFixed(1)} pawns (${fmtEval(r.beforeU)} to ${fmtEval(r.afterU)}).`,fix:r.pv&&r.pv.length?'Better was '+numbered(r.fenBefore,r.pv.slice(0,3))+'.':(bestTxt?'Better was '+bestTxt+'.':'')};
+  return {k:'other',why:big?`${tag} changed the evaluation from ${fmtEval(r.beforeU)} to ${fmtEval(r.afterU)}.`:`${tag} cost you about ${((r.beforeU-r.afterU)/100).toFixed(1)} pawns: the evaluation went from ${fmtEval(r.beforeU)} to ${fmtEval(r.afterU)}.`,fix:r.pv&&r.pv.length?'Better was '+numbered(r.fenBefore,r.pv.slice(0,3))+'.':(bestTxt?'Better was '+bestTxt+'.':'')};
 }
 const LESSON={
   missedMate:'When their king is exposed, look at every check before anything else.',
@@ -1508,16 +1517,18 @@ function writeReview(o){ /* o: rows, mine, side, res, opp, opening, term, acc, o
   const kind=(spec[0]||ranked[0]||['other'])[0], hungSum=ranked.filter(e=>/^hung/.test(e[0])).reduce((a,e)=>a+e[1],0), tacSum=spec.filter(e=>!/^hung/.test(e[0])).reduce((a,e)=>a+e[1],0);
   const peak=o.rows.reduce((a,r)=>r.afterU>a.afterU?r:a,o.rows[0]), low=o.rows.reduce((a,r)=>r.afterU<a.afterU?r:a,o.rows[0]), fin=o.rows.at(-1).afterU;
   const onTime=/time/i.test(o.term||''), blunders=o.mine.filter(r=>r.drop>=20).length;
-  const ahead=v=>Math.abs(v)>=9000?'had a forced mate':'were ahead by '+(v/100).toFixed(1), behind=v=>Math.abs(v)>=9000?'were getting mated':'were down '+Math.abs(v/100).toFixed(1);
-  let first=({W:'Win',L:'Loss',D:'Draw'})[o.res]+' against '+o.opp+' as '+(o.side==='w'?'White':'Black')+(o.opening?' in the '+o.opening:'')+'.';
+  const pw=v=>{ const x=Math.abs(v/100).toFixed(1); return x+(x==='1.0'?' pawn':' pawns'); };
+  const ahead=v=>Math.abs(v)>=9000?'had a forced mate':'were ahead by about '+pw(v), behind=v=>Math.abs(v)>=9000?'were facing a forced mate':'were down about '+pw(v);
+  const col=o.side==='w'?'White':'Black';
+  let first=(o.res==='W'?'You beat '+o.opp:o.res==='L'?'You lost to '+o.opp:'You drew with '+o.opp)+' playing '+col+(o.opening?', in the '+o.opening:'')+'.';
   if(o.res!=='W'&&onTime&&fin>=100) first+=' You '+ahead(fin)+' when the clock ran out.';
-  else if(o.res!=='W'&&peak.afterU>=300) first+=' You '+ahead(peak.afterU)+' at move '+peak.no+', then it slipped.';
-  else if(o.res==='W'&&low.afterU<=-300) first+=' You '+behind(low.afterU)+' at move '+low.no+' and turned it around.';
-  else if(!bad.length) first+=' No real mistakes from you: accuracy '+o.acc+'.';
-  else first+=' Accuracy '+o.acc+'.';
+  else if(o.res!=='W'&&peak.afterU>=300) first+=' You '+ahead(peak.afterU)+' at move '+peak.no+', but the lead slipped away.';
+  else if(o.res==='W'&&low.afterU<=-300) first+=' You '+behind(low.afterU)+' at move '+low.no+' and still came back to win.';
+  else if(!bad.length) first+=' You made no real mistakes, with '+o.acc+'% accuracy.';
+  else first+=' Your accuracy was '+o.acc+'%.';
   const lines=top.slice(0,4).sort((a,b)=>a.r.i-b.r.i).map(b=>b.why+(b.fix?' '+b.fix:''));
   if(lines.length<3){ const slip=o.rows.filter(r=>!r.mine&&r.drop>=20).sort((a,b)=>b.drop-a.drop)[0];
-    if(slip){ const nx=o.rows[slip.i+1]; lines.push(slip.no+(slip.turn==='w'?'.':'…')+slip.san+' was a big slip by your opponent'+(nx&&nx.mine?(nx.drop<8?', and you punished it.':', but you let it go.'):'.')); } }
+    if(slip){ const nx=o.rows[slip.i+1]; lines.push('Your opponent slipped with '+slip.no+(slip.turn==='w'?'.':'…')+slip.san+(nx&&nx.mine?(nx.drop<8?', and you took advantage.':', but you didn’t take advantage.'):'.')); } }
   let reason;
   if(o.res==='W') reason='Won cleanly';
   else if(onTime&&fin>=100) reason='Time trouble';
