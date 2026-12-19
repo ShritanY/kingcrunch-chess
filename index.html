@@ -1605,6 +1605,8 @@ async function reviewGame(){
   afterReview();
 }
 /* The analysis itself, with no screen attached: the paste box and the background reviewer both use it */
+/* the same chess.com game can show up under slightly different addresses: compare by its number */
+function gid(u){ u=String(u||''); const m=u.match(/\/game\/(?:live|daily)\/(\d+)/)||u.match(/(\d{6,})/); return m?m[1]:u; }
 function ccOf(url,k){ if(!url||typeof inbox==='undefined') return undefined; const it=inbox.find(x=>x.url===url); return it&&it.cc&&typeof it.cc[k]==='number'?it.cc[k]:undefined; }
 async function buildReview(c,side,prog,link){
   prog=prog||{};
@@ -1634,12 +1636,13 @@ async function buildReview(c,side,prog,link){
   
   if(!out||typeof out.review!=='string') out={reason:W.reason,lesson:W.lesson,review:W.review};
   const reason=REASONS.concat(['Won cleanly']).includes(out.reason)?out.reason:(res==='W'?'Won cleanly':'Missed tactic');
-  const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:h.Link||link||'',
-    acc:facts.yourAccuracy,ccAcc:ccOf(h.Link||link,0),ccOpp:ccOf(h.Link||link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||''}))};
+  const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:link||h.Link||'',
+    acc:facts.yourAccuracy,ccAcc:ccOf(link||h.Link,0),ccOpp:ccOf(link||h.Link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||''}))};
   if(K){ ['d','vs','tc','res','side','opening','link'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
   entry.key=entry.link||[entry.d,entry.vs,entry.res,moves.length,moves.slice(0,8).map(x=>x.san).join('')].join('|');
-  const dup=S.games.some(x=>(x.key||x.link)===entry.key);
-  S.games=S.games.filter(x=>(x.key||x.link)!==entry.key);
+  const same=x=>(x.key||x.link)===entry.key||(!!entry.link&&!!x.link&&gid(x.link)===gid(entry.link));
+  const dup=S.games.some(same);
+  S.games=S.games.filter(x=>!same(x));
   S.games.push(entry); if(S.games.length>300) S.games=S.games.slice(-300);
   [...S.games].sort((a,b)=>a.d<b.d?1:-1).slice(40).forEach(x=>{ delete x.mv; delete x.ev; delete x.cl; delete x.bm; });
   const elo=+(side==='w'?h.WhiteElo:h.BlackElo), base=+(String(h.TimeControl||'').split('+')[0]);
@@ -1776,11 +1779,11 @@ async function pull(force){
       if(pi>=0&&!md[pi]) toggleTask(t,pi,tl.length,true);
     }
     /* chess.com includes accuracy in its public data only for games reviewed on chess.com */
-    const byLink={}; S.games.forEach(x=>{ if(x.link) byLink[x.link]=x; });
-    let ccN=0; mine.forEach(g=>{ const e=byLink[g.url]; if(!e||!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
+    const byLink={}; S.games.forEach(x=>{ if(x.link) byLink[gid(x.link)]=x; });
+    let ccN=0; mine.forEach(g=>{ const e=byLink[gid(g.url)]; if(!e||!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
       const a=g.accuracies[side], b=g.accuracies[o]; if(typeof a==='number'&&(e.ccAcc!==a||e.ccOpp!==b)){ e.ccAcc=a; e.ccOpp=b; ccN++; } });
-    const logged=new Set(S.games.map(g=>g.link).filter(Boolean));
-    inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!logged.has(g.url)&&g.pgn)
+    const logged=new Set(S.games.map(g=>g.link).filter(Boolean).map(gid));
+    inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!logged.has(gid(g.url))&&g.pgn)
       .sort((a,b)=>b.end_time-a.end_time).slice(0,12)
       .map(g=>{ const side=g.white.username.toLowerCase()===me?'w':'b', you=side==='w'?g.white:g.black, opp=side==='w'?g.black:g.white;
         return {url:g.url,pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
@@ -1790,7 +1793,7 @@ async function pull(force){
     setSync(e&&e.code===404?'chess.com doesn’t know “'+S.user+'”. Check it in Plan.':'Couldn’t reach chess.com. You can still paste a game.');
   }finally{ pulling=false; renderVisible(); bgReview(); }
 }
-function inboxRefresh(){ const logged=new Set(S.games.map(g=>g.link)); inbox=inbox.filter(x=>!logged.has(x.url)); ls.set('kc-inbox',JSON.stringify(inbox)); }
+function inboxRefresh(){ const logged=new Set(S.games.map(g=>g.link).filter(Boolean).map(gid)); inbox=inbox.filter(x=>!logged.has(gid(x.url))); ls.set('kc-inbox',JSON.stringify(inbox)); }
 function visibleInbox(){ const sk=S.skipped||{}; return inbox.filter(x=>!sk[x.url]); }
 function renderInbox(){
   inboxRefresh();
@@ -1835,7 +1838,7 @@ async function bgReview(){
       bgUrl=it.url; renderInbox();
       let r=null, fails=0; try{ r=await buildReview(c,it.side,{quiet:true,d:iso(new Date(it.end*1000))},it.url); }catch(e){ r=null; }
       bgUrl=null; if(!r) break;
-      inboxRefresh(); renderVisible();
+      inbox=inbox.filter(x=>x.url!==it.url); inboxRefresh(); renderVisible();
       const idx=S.games.indexOf(r.entry);
       if(bgWait&&bgWait.url===it.url){ const w=bgWait; bgWait=null; w.done(idx); }
       else toast('Reviewed your '+(r.entry.res==='W'?'win':r.entry.res==='L'?'loss':'draw')+' vs '+r.entry.vs);
