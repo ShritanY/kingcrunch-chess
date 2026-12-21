@@ -6,7 +6,7 @@ Live at https://shritany.github.io/kingcrunch-chess/ (GitHub Pages, deployed fro
 
 ## Files
 
-- `index.html`: the whole app (HTML, CSS and JS in one file, about 1,900 lines). This is the source of truth. There is no build step.
+- `index.html`: the whole app (HTML, CSS and JS in one file, about 2,000 lines). This is the source of truth. There is no build step.
 - `sw.js`: service worker. Network-first for the page, cache-first for everything else.
 - `chess.js`: chess.js 0.10.3 (move generation, PGN parsing). Exposes a global `Chess`.
 - `sf18.js` + `sf18.wasm`: Stockfish 18 lite (single-threaded), run as Web Workers. `stockfish.js` is Stockfish 10 (asm.js), the fallback for devices without WebAssembly.
@@ -27,7 +27,10 @@ Search for these names rather than trusting line numbers.
 - `PHASES`, `SCHED`, `tasksFor`: the 4-phase training plan and the daily suggestions.
 - `renderLeak`, `findLeak`, `LEAKS`: the "Your biggest leak" card on Home. It counts mistake kinds across the 10 most recent reviewed games.
 - `renderHome`, `renderCard`, `streak`, `playedOn`: Today screen, player card, streak (days with at least one finished chess.com game).
-- `pull`: syncs from the chess.com public API (stats, archive list, last 2 monthly archives, fetched one at a time). Fills `S.played` (streak), the rating and the review queue (`inbox`).
+- `pull`: syncs from the chess.com public API (stats, archive list, last 2 monthly archives, fetched one at a time). Fills `S.played` (streak), the rating and the review queue (`inbox`). A failed sync waits a minute before `pull(false)` tries again (`lastTry`, `lastErr`); "Check now" (`pull(true)`) always retries.
+- `rc`, `rated`, `pickClass`, `classOf`, `PROV_RD`: which rating the app coaches from. See the rating rules below.
+- `resultFor`, `DRAW_CODES`, `LOSS_CODES`, `isStandard`, `wanted`: which games count and which get reviewed.
+- `toast`, `placeToast`, `hideToast`: toasts. See the toast rule below.
 - `getJSON`: every chess.com request. 15-second time limit, one retry on a network error, retries on 429.
 - `bgReview`: reviews queued games from the last 3 days, newest first, while the app is open.
 - `buildReview` → `analyzeGame` → `recheck`: the engine review. Searches every position across a pool of up to 4 workers (`engine`, `evalFen`), then searches flagged moves again, deeper.
@@ -44,6 +47,11 @@ Search for these names rather than trusting line numbers.
 - **Two ids per chess.com game.** The API's `url` uses a number (`/game/live/188459157188`), but the `[Link]` tag inside the PGN uses a UUID (`/game/live/cbd2a427-…`). Always match games through `gid()` and `gameIds()`, never by comparing raw URLs. Getting this wrong made the app review the same game in an endless loop, and made pasted games overwrite each other.
 - **Background work must not redraw a board in use.** `renderVisible()` skips the puzzle, opening, game, review and session screens on purpose. Redrawing them resets the user's progress.
 - **Ratings come from chess.com stats only.** A PGN's `WhiteElo`/`BlackElo` is the rating *before* that game, so it must not overwrite the stats rating.
+- **The rating is per time class.** `S.ratings` entries are keyed by class (`{d, rapid:1050, blitz:880}`), and `S.rc` names the class in use. Always read ratings through `rated()`, never `x.rapid`. `pickClass` uses rapid if the player has a rapid rating and played rapid in the pulled months (or played nothing); otherwise the class they played most among those with a rating. The card and the Games header name the class.
+- **Provisional ratings.** `S.prov` is set when the stats `rd` is above `PROV_RD` (110, the Lichess line; chess.com doesn't publish its own). Show "provisional" next to the rating wherever it appears.
+- **Time class, not base time.** Rapid means chess.com's `time_class`. When it's missing (pasted games, old saves), `classOf` applies chess.com's rule: base + 40 × increment, under 180s bullet, under 600s blitz. So 5|10 is rapid. Review pulls rapid only by default; "Blitz too" adds blitz. Keep it that way: the owner chose rapid-only.
+- **Standard chess only.** Variant games (`rules` other than `chess`) count nowhere. Result codes follow chess.com's published list; an unknown code is ignored, not counted as a loss.
+- **Toasts never cover a tap target.** On Today, Games and Plan a toast docks in the tab bar's slot (`body.toasting` hides the tab links but keeps the bar's background over the content behind it). Elsewhere `placeToast` puts it in the lowest gap with no button, link, input, `summary`, graph or puzzle board under it, and re-places it on scroll, resize and route change. Elements inside closed `<details>` are skipped through `checkVisibility()`. A new kind of tap target needs adding to `TAPS`.
 - **A sync belongs to the user who started it.** `pull` drops its results if the username changed mid-way, and `buildReview` takes `prog.user` for the same reason.
 - **chess.com's API has no JSONP and no move labels.** Accuracy comes through only for games the player reviewed on chess.com (the `accuracies` field), and is shown as "chess.com accuracy".
 - **chess.com's terms** ask apps built on their API not to copy their board colours, piece designs, move-classification glyphs or feature names such as "Game Review". Keep our own maple and walnut board, our own glyphs, and wording like "game review" in lowercase prose only.
