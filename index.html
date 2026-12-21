@@ -804,7 +804,7 @@ function renderLeak(){
   if(ex&&ex.m&&ex.m.fen){ bx.innerHTML=boardSVG(ex.m.fen,ex.m.pu,ex.m.bu,ex.g.side==='b'); a.setAttribute('aria-label',C.head+'. Opens an example: '+ex.m.move+' against '+(ex.g.vs||'your opponent')); }
   a.style.gridTemplateColumns=bx.innerHTML?'':'1fr';
   a.onclick=()=>{ if(!ex) return; pendPly=ex.m&&typeof ex.m.ply==='number'?ex.m.ply+1:null; gdFrom='home'; location.hash='game-'+ex.idx; };
-  pr.hidden=!theme; if(theme){ pr.href='#puzzle-'+theme; pr.querySelector('.t span').textContent='Practise it: '+pzName+' puzzles'; pr.querySelector('.t .mono').textContent='10 puzzles on this pattern'; }
+  pr.hidden=!theme; if(theme){ pr.href='#puzzle-'+theme; pr.querySelector('.t span').textContent='Practice it: '+pzName+' puzzles'; pr.querySelector('.t .mono').textContent='10 puzzles on this pattern'; }
 }
 function renderHome(){
   try{ renderLeak(); }catch(e){ $('leak').hidden=$('leakPrac').hidden=true; }
