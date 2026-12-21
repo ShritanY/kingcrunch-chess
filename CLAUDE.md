@@ -1,8 +1,10 @@
-# KingCrunch Chess Coach
+# Crunch Chess
 
-A phone-first chess coaching web app. The player types their chess.com username; the app pulls their public games, reviews each one with Stockfish in the browser, and coaches them (biggest leak, move ratings, lessons, puzzles, opening drills, streak). No server, no accounts: every player's data lives in their own browser's localStorage.
+Crunch Chess (short name "Crunch", formerly KingCrunch Chess Coach) is a phone-first chess coaching web app. The player types their chess.com username; the app pulls their public games, reviews each one with Stockfish in the browser, and coaches them (biggest leak, move ratings, lessons, puzzles, opening drills, streak). No server, no accounts: every player's data lives in their own browser's localStorage.
 
-Live at https://shritany.github.io/kingcrunch-chess/ (GitHub Pages, deployed from `main`, root folder).
+Live at https://shritany.github.io/kingcrunch-chess/ (GitHub Pages, deployed from `main`, root folder). The repo keeps its old name for now.
+
+The localStorage keys keep the old `kc-` prefix (`kc-coach-state`, `kc-inbox`, `kc-pulled`, `kc-theme`, `kc-last-user`, `kc-state-*`). Never rename them: existing players would lose their data.
 
 ## Files
 

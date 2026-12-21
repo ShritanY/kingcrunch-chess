@@ -6,14 +6,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Chess Coach">
+<meta name="apple-mobile-web-app-title" content="Crunch">
 <meta name="theme-color" content="#F4F1EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#110F10" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Daily chess training, game reviews and a plan.">
+<meta name="description" content="Your chess.com games, reviewed and explained in plain words.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<title>KingCrunch Chess Coach</title>
+<title>Crunch Chess</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400&family=Kode+Mono:wght@400&display=swap">
 <style>
@@ -64,6 +64,7 @@ body.tabs .screen{min-height:calc(100dvh - 98px - env(safe-area-inset-top,0px) -
 .back{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:8px 10px 8px 0;margin-left:-4px;color:var(--foot);font:400 .8rem var(--mono);letter-spacing:.02em;cursor:pointer}
 .back svg,.chev{width:16px;height:16px;flex:none}
 .mark{width:22px;height:22px;display:block;color:var(--ink)}
+.brand{display:flex;align-items:center;gap:10px;font:400 1.05rem var(--head);letter-spacing:-.01em}
 .headblock{display:flex;flex-direction:column;gap:8px}
 .thumb{display:flex;flex-direction:column;gap:10px;margin-top:auto;padding-top:6px}
 .thumb.pin{position:sticky;bottom:calc(63px + env(safe-area-inset-bottom,0px));z-index:3;flex-direction:row;background:var(--bg);padding-block:12px 10px}
@@ -461,7 +462,7 @@ body{margin:0}
   </section>
 
   <section class="screen" id="s-welcome" hidden>
-    <div class="bar"><svg class="mark" aria-hidden="true"><use href="#mk"/></svg></div>
+    <div class="bar"><span class="brand"><svg class="mark" aria-hidden="true"><use href="#mk"/></svg>Crunch Chess</span></div>
     <div class="headblock"><h1>Your chess.com games, reviewed and explained in plain words.</h1></div>
     <figure class="sample"><figcaption>From a game review</figcaption><p>29…Qd7 left your rook on a6 hanging, and 30.Bxa6 wins it. Better was 29…Rb6.</p></figure>
     <div class="headblock" style="gap:10px"><label class="section" for="wUser"><span>Your chess.com username</span></label>
@@ -1812,7 +1813,7 @@ function dayCheck(){ if(today()!==lastDay){ lastDay=today(); sessPinned=false; r
 setInterval(dayCheck,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) dayCheck(); }); window.addEventListener('focus',dayCheck);
 $('bkCopy').onclick=()=>{ const txt=JSON.stringify(S); const done=()=>{ S.lastBackup=today(); save(); renderPlan(); toast('Backup copied. Paste it in Notes'); };
   const p=navigator.clipboard&&navigator.clipboard.writeText(txt); if(p) p.then(done,()=>{ $('bkIn').value=txt; $('bkIn').select(); toast('Select the text and copy it'); }); else { $('bkIn').value=txt; $('bkIn').select(); } };
-$('bkSave').onclick=()=>{ const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='chess-coach-backup-'+today()+'.json'; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); S.lastBackup=today(); save(); renderPlan(); };
+$('bkSave').onclick=()=>{ const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='crunch-chess-backup-'+today()+'.json'; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); S.lastBackup=today(); save(); renderPlan(); };
 $('bkRestore').onclick=()=>{ const raw=$('bkIn').value.trim(); if(!raw){ toast('Paste a backup first'); return; }
   try{ const d=JSON.parse(raw); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; const old=JSON.stringify(S);
     const who={user:S.user,display:S.display,pull:S.pull};

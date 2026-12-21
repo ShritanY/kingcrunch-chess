@@ -1,7 +1,7 @@
 {
-  "name": "KingCrunch Chess Coach",
-  "short_name": "Chess Coach",
-  "description": "A calm daily chess training ritual.",
+  "name": "Crunch Chess",
+  "short_name": "Crunch",
+  "description": "Your chess.com games, reviewed and explained in plain words.",
   "start_url": "./index.html#home",
   "scope": "./",
   "display": "standalone",
@@ -9,8 +9,8 @@
   "background_color": "#F4F1EB",
   "theme_color": "#F4F1EB",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {"src": "icons/icon-192.png","sizes": "192x192","type": "image/png"},
+    {"src": "icons/icon-512.png","sizes": "512x512","type": "image/png"},
+    {"src": "icons/icon-maskable-512.png","sizes": "512x512","type": "image/png","purpose": "maskable"}
   ]
 }
