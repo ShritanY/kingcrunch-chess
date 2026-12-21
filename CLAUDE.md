@@ -1,0 +1,65 @@
+# KingCrunch Chess Coach
+
+A phone-first chess coaching web app. The player types their chess.com username; the app pulls their public games, reviews each one with Stockfish in the browser, and coaches them (biggest leak, move ratings, lessons, puzzles, opening drills, streak). No server, no accounts: every player's data lives in their own browser's localStorage.
+
+Live at https://shritany.github.io/kingcrunch-chess/ (GitHub Pages, deployed from `main`, root folder).
+
+## Files
+
+- `index.html`: the whole app (HTML, CSS and JS in one file, about 1,900 lines). This is the source of truth. There is no build step.
+- `sw.js`: service worker. Network-first for the page, cache-first for everything else.
+- `chess.js`: chess.js 0.10.3 (move generation, PGN parsing). Exposes a global `Chess`.
+- `sf18.js` + `sf18.wasm`: Stockfish 18 lite (single-threaded), run as Web Workers. `stockfish.js` is Stockfish 10 (asm.js), the fallback for devices without WebAssembly.
+- `manifest.webmanifest`, `icons/`: home-screen app metadata.
+
+## Shipping a change
+
+1. Edit `index.html`.
+2. Bump `CACHE` in `sw.js` (`chess-coach-vNN` → `vNN+1`). Without this, installed copies can keep serving the old files.
+3. Commit and push to `main`. Pages deploys in about a minute (`gh run list -R ShritanY/kingcrunch-chess -L 1` shows the deploy run).
+
+Users get the update the next time they fully close and reopen the app.
+
+## Where things are in index.html
+
+Search for these names rather than trusting line numbers.
+
+- `PHASES`, `SCHED`, `tasksFor`: the 4-phase training plan and the daily suggestions.
+- `renderLeak`, `findLeak`, `LEAKS`: the "Your biggest leak" card on Home. It counts mistake kinds across the 10 most recent reviewed games.
+- `renderHome`, `renderCard`, `streak`, `playedOn`: Today screen, player card, streak (days with at least one finished chess.com game).
+- `pull`: syncs from the chess.com public API (stats, archive list, last 2 monthly archives, fetched one at a time). Fills `S.played` (streak), the rating and the review queue (`inbox`).
+- `getJSON`: every chess.com request. 15-second time limit, one retry on a network error, retries on 429.
+- `bgReview`: reviews queued games from the last 3 days, newest first, while the app is open.
+- `buildReview` → `analyzeGame` → `recheck`: the engine review. Searches every position across a pool of up to 4 workers (`engine`, `evalFen`), then searches flagged moves again, deeper.
+- `moveClass`: move ratings (Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder, Forced). The cut-offs follow chess.com's published expected-points bands; the rest is our own.
+- `explainMove`, `writeReview`, `LESSON`: turn engine output into plain-English reasons ("left your rook on a6 hanging, and 30.Bxa6 wins it") and the per-game lesson.
+- `renderGame`, `renderReplay`, `boardSVG`: the game review screen, advantage graph, replay board and arrows (green = best move, red = what a mistake allows, violet = the player's chance after an opponent's slip).
+- `OPENINGS`, `renderOpenings`, `opStart`, `opTap`: the opening trainer (Learn and Drill). Lines were checked with Stockfish 16 at depth 16 so the player's side never drops more than 0.45 pawns.
+- `pzLoad`, `pzRender`, `pzTry`: in-app puzzles from the Lichess puzzle API (CC0), or from the player's own missed chances when offline.
+- `route`, `screenOf`, `renderScreen`, `renderVisible`: hash routing (`#home`, `#games`, `#game-3`, `#puzzle-fork`, `#open-london`, `#day-2026-12-21`, …).
+- `gid`, `gameIds`, `loggedIds`: match chess.com games. See the gotchas below.
+
+## Things that will bite you
+
+- **Two ids per chess.com game.** The API's `url` uses a number (`/game/live/188459157188`), but the `[Link]` tag inside the PGN uses a UUID (`/game/live/cbd2a427-…`). Always match games through `gid()` and `gameIds()`, never by comparing raw URLs. Getting this wrong made the app review the same game in an endless loop, and made pasted games overwrite each other.
+- **Background work must not redraw a board in use.** `renderVisible()` skips the puzzle, opening, game, review and session screens on purpose. Redrawing them resets the user's progress.
+- **Ratings come from chess.com stats only.** A PGN's `WhiteElo`/`BlackElo` is the rating *before* that game, so it must not overwrite the stats rating.
+- **A sync belongs to the user who started it.** `pull` drops its results if the username changed mid-way, and `buildReview` takes `prog.user` for the same reason.
+- **chess.com's API has no JSONP and no move labels.** Accuracy comes through only for games the player reviewed on chess.com (the `accuracies` field), and is shown as "chess.com accuracy".
+- **chess.com's terms** ask apps built on their API not to copy their board colours, piece designs, move-classification glyphs or feature names such as "Game Review". Keep our own maple and walnut board, our own glyphs, and wording like "game review" in lowercase prose only.
+- **Pieces** are the Cburnett set from Wikimedia Commons (CC BY-SA 3.0). Keep the credit under Plan → Appearance and in README.md.
+
+## Testing
+
+There are no automated tests in the repo. What has worked:
+
+- Serve the folder (`python3 -m http.server`) and drive it with Playwright at a 390×844 phone viewport.
+- Stub `https://api.chess.com/**` and `https://lichess.org/**` with `page.route` to test errors (404, 410, 429, 500, a request that never answers, going offline), username switching mid-sync, empty accounts and odd result codes.
+- Seed state through `localStorage` (`kc-coach-state`, `kc-inbox`, `kc-pulled`, `kc-theme`) before reload.
+- A full engine review of a 35-move game takes about 15 seconds on 2 cores.
+
+## Style
+
+- Fonts: Inter Tight (UI, headings) and Kode Mono (labels, numbers), both weight 400. Accent violet `#B59DFD`, with `--violet-ink` for violet text. Text colours meet WCAG AA, and tap targets are at least 44px.
+- Copy is written as a coach: short, specific, past tense for what happened in a game, plain words ("evaluation", not "eval"). American spelling.
+- Commit as `ShritanY`.
