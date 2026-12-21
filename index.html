@@ -639,7 +639,7 @@ const KIND={
 };
 const SCHED={
   standard:[
-    [['Puzzles','20 min, start with 3 on chess.com','puzzles'],['Study','30 min on your current topic','study']],
+    [['Puzzles','20 min, right here in the app','puzzles'],['Study','30 min on your current topic','study']],
     [['Puzzles','20 min','puzzles'],['One rapid game','10 min or longer, then review','play']],
     [['Puzzles','20 min','puzzles'],["Review Tuesday’s game",'One lesson','review'],['Endgame practice','20 min','endgame']],
     [['Puzzles','20 min','puzzles'],['Opening ideas','30 min','openings']],
@@ -725,13 +725,16 @@ const isAuto=k=>k==='play'||k==='review'||k==='rest';
 function practice(ds){ return tasksFor(ds).map((x,i)=>({x,i})).filter(o=>!isAuto(o.x[2])); }
 function practiceDone(ds){ const m=S.days[ds]||{}; return practice(ds).every(o=>m[o.i]); }
 function wld(p){ const o=[]; if(p[0]) o.push(p[0]+(p[0]===1?' win':' wins')); if(p[1]) o.push(p[1]+(p[1]===1?' loss':' losses')); if(p[2]) o.push(p[2]+(p[2]===1?' draw':' draws')); return o.join(', '); }
-function rapid(){ return [...S.ratings].filter(x=>x.rapid).sort((a,b)=>a.d<b.d?-1:1); }
-function since(){ if(S.since) return S.since; const r=rapid(); return r.length?r[0].d:today(); }
+/* the rating we coach from: rapid, or the time class this player plays most (S.rc). Ratings are stored per class: {d, rapid:1050, blitz:880} */
+const CLASS_NAME={rapid:'Rapid',blitz:'Blitz',daily:'Daily',bullet:'Bullet'};
+function rc(){ return S.rc||'rapid'; }
+function rated(){ const k=rc(); return S.ratings.filter(x=>x[k]).map(x=>({d:x.d,r:x[k]})).sort((a,b)=>a.d<b.d?-1:1); }
+function since(){ if(S.since) return S.since; const r=rated(); return r.length?r[0].d:today(); }
 function target(){ const d=D(since()); d.setMonth(d.getMonth()+3*(S.phase-Math.min(S.startPhase||1,S.phase)+1)); return d; }
 /* where a new player starts, from their rapid rating */
 function phaseFor(r){ return r<900?1:r<1300?2:r<1700?3:4; }
 function placeByRating(r){ if(S.placed||!r) return; S.placed=1; const fresh=S.phase===1&&!Object.keys(S.topics).some(k=>S.topics[k])&&!Object.keys(S.gates).some(k=>S.gates[k]); const ph=phaseFor(r);
-  if(fresh&&ph>1){ S.phase=ph; S.startPhase=ph; setTimeout(()=>toast('At '+r+' rapid you start in phase '+ph+': '+PHASES[ph-1].name.toLowerCase()),900); } }
+  if(fresh&&ph>1){ S.phase=ph; S.startPhase=ph; setTimeout(()=>toast('At '+r+' '+rc()+' you start in phase '+ph+': '+PHASES[ph-1].name.toLowerCase()),900); } }
 function nextTopic(){ const P=PHASES[S.phase-1]; const open=P.topics.map((t,k)=>({t,k})).filter(x=>!S.topics[S.phase+'-'+x.k]);
   return {P,pick:open.find(x=>S.focus.includes(x.t[2]))||open[0]}; }
 function fmtD(d){ return MONTHS[d.getMonth()]+' '+d.getDate(); }
@@ -748,19 +751,19 @@ function row(lead,title,sub,state,onTap,trail){
 }
 function taskArea(kind){ const k=KIND[kind]||KIND.rest; if(k.area==='study'){ const {pick}=nextTopic(); return pick?pick.t[2]:'none'; } return k.area; }
 function taskLinks(kind){ if(kind==='study'){ const {pick}=nextTopic(); return pick?pick.t[3]:[['Plan','#plan']]; } return (KIND[kind]||KIND.rest).links; }
-function gateStats(){ const start=since(); const rg=S.games.filter(g=>g.d>=start&&typeof g.bl==='number'&&parseInt(g.tc)>=10).sort((x,y)=>x.d<y.d?-1:1).slice(-10);
+function gateStats(){ const start=since(); const rg=S.games.filter(g=>g.d>=start&&typeof g.bl==='number'&&(g.cls||classOf(g.tc))==='rapid').sort((x,y)=>x.d<y.d?-1:1).slice(-10);
   return {rg,avg:rg.length?rg.reduce((a,g)=>a+g.bl,0)/rg.length:null}; }
 function goalText(){ return S.phase<4?'Phase '+(S.phase+1)+' by '+fmtD(target()):'Finish by '+fmtD(target()); }
 
 
-function cardSig(){ const r=rapid(); const {pick}=nextTopic(); return [r.length?r.at(-1).rapid:'',S.phase,pick?pick.k:'x',streak()].join('|'); }
+function cardSig(){ const r=rated(); const {pick}=nextTopic(); return [r.length?r.at(-1).r:'',rc(),S.phase,pick?pick.k:'x',streak()].join('|'); }
 function renderCard(){
-  const r=rapid(), {P,pick}=nextTopic(), st=streak(), s=D(since());
-  $('cName').textContent=S.display||S.user||''; $('cNum').textContent=r.length?r.at(-1).rapid:'—'; $('card').setAttribute('aria-label',r.length?'Rapid rating '+r.at(-1).rapid+'. Opens your plan':'No rapid rating yet. Opens your plan');
+  const r=rated(), {P,pick}=nextTopic(), s=D(since()), cls=CLASS_NAME[rc()]||'Rapid';
+  $('cName').textContent=S.display||S.user||''; $('cNum').textContent=r.length?r.at(-1).r:'—'; $('card').setAttribute('aria-label',r.length?cls+' rating '+r.at(-1).r+(S.prov?', provisional':'')+'. Opens your plan':'No '+cls.toLowerCase()+' rating yet. Opens your plan');
   $('cSince').innerHTML='Training since<br>'+MONTHS[s.getMonth()]+' '+s.getFullYear();
   $('cPhase').innerHTML='Phase '+P.n+'<br>'+P.name;
   $('cFocus').innerHTML='Focus<br>'+(pick?pick.t[1]:'Phase gate');
-  $('cStreak').innerHTML='Streak<br>'+st+(st===1?' day':' days');
+  $('cStreak').innerHTML='Rating<br>'+cls+(S.prov?', provisional':'');
 }
 let settled=false, bootPending=false;
 function bootCard(force){
@@ -916,9 +919,9 @@ function renderPlan(){
   $('phaseLbl').textContent='Phase '+P.n+', '+P.name.toLowerCase(); $('goalTag2').hidden=true;
   $('cdNum').textContent=days; $('cdLbl').textContent= raw<0 ? (days===1?'day':'days')+' past your target of '+fmtD(t)+'. The gate matters more than the date.' : (days===1?'day':'days')+(S.phase<4?' until your phase '+(S.phase+1)+' target, '+fmtD(t):' until the end of the program, '+fmtD(t));
   lanes($('cdLanes'),P.topics.length,done);
-  const {rg,avg}=gateStats(), r=rapid(), kv=$('gateKv'), lines=[['Topics studied',done+' of '+P.topics.length]];
+  const {rg,avg}=gateStats(), r=rated(), kv=$('gateKv'), lines=[['Topics studied',done+' of '+P.topics.length]];
   if(P.gate.blunders){ lines.push(['Rapid games reviewed',Math.min(rg.length,P.gate.games)+' of '+P.gate.games]); lines.push(['Blunders per game',avg===null?'no games yet':avg.toFixed(1)+', aim under '+P.gate.blunders]); }
-  if(P.gate.rating){ const d=r.length>1?r.at(-1).rapid-r[0].rapid:0; lines.push(['Rating gain',(d>=0?'+':'')+d+' of +'+P.gate.rating]); }
+  if(P.gate.rating){ const d=r.length>1?r.at(-1).r-r[0].r:0; lines.push(['Rating gain',(d>=0?'+':'')+d+' of +'+P.gate.rating]); }
   kv.innerHTML=''; lines.forEach(([a,b])=>{ const x=document.createElement('span'); x.textContent=a; const y=document.createElement('span'); y.className='mono'; y.textContent=b; kv.append(x,y); });
   const tb=$('tiles'); tb.innerHTML='';
   Object.entries(AREAS).forEach(([k,name])=>{
@@ -972,7 +975,7 @@ const OPENINGS=[
   lines:[
    {name:'Declined (…e6)',moves:[['d4'],['d5'],['c4','Attack d5 from the side.'],['e6','Black keeps the pawn on d5.'],['Nc3','More pressure on d5.'],['Nf6'],['Bg5','Pin the knight that defends d5.'],['Be7','Black breaks the pin.'],['e3'],['O-O'],['Nf3'],['h6','Black asks the bishop where it is going.'],['Bh4','Keep the pin.'],['b6'],['Be2','Develop and castle next.']]},
    {name:'Accepted (…dxc4)',moves:[['d4'],['d5'],['c4'],['dxc4','Black takes the pawn.'],['e3','Free the bishop to win the pawn back.'],['Nf6'],['Bxc4','Pawn regained, and you have the center.'],['e6'],['Nf3'],['c5','Black hits your center.'],['O-O'],['a6'],['a4','Stop …b5 from chasing your bishop.']]}]},
- {id:'vsscandi',name:'Against the Scandinavian',side:'w',first:'1.e4 d5',tag:'You faced this 3 times',
+ {id:'vsscandi',name:'Against the Scandinavian',side:'w',first:'1.e4 d5',tag:'Punish the early queen',
   blurb:'Black takes on d5 and brings the queen out early. Develop with tempo by attacking it.',
   lines:[
    {name:'2…Qxd5',moves:[['e4'],['d5','The Scandinavian.'],['exd5','Take it.'],['Qxd5','Black’s queen is out early.'],['Nc3','Develop and hit the queen.'],['Qa5'],['d4'],['Nf6'],['Nf3'],['c6','Gives the queen an escape square on c7.'],['Bc4'],['Bf5'],['Bd2','Your knight is no longer pinned, and a quick Nd5 can trap the queen.'],['e6'],['Qe2','Connect your pieces and castle long or short next.']]},
@@ -1107,7 +1110,7 @@ const PZ_GOAL=10;
 let pz=null, pzAngle='mix', pzBusy=false, pzFrom='home', pzLoadN=0, pzLastId='';
 function pzDay(){ if(!S.pz||typeof S.pz!=='object') S.pz={days:{},seen:[]}; if(!S.pz.days) S.pz.days={}; if(!Array.isArray(S.pz.seen)) S.pz.seen=[]; const t=today(); return S.pz.days[t]||(S.pz.days[t]=[0,0]); }
 function pzToday(){ const d=S.pz&&S.pz.days&&S.pz.days[today()]; return d||[0,0]; }
-function pzDiff(){ const r=rapid(), v=r.length?r.at(-1).rapid:0; return v<700?'easiest':v<1100?'easier':v<1600?'normal':'harder'; }
+function pzDiff(){ const r=rated(), v=r.length?r.at(-1).r:0; return v<700?'easiest':v<1100?'easier':v<1600?'normal':'harder'; }
 function ownPuzzles(){ const out=[]; S.games.forEach(g=>(g.moments||[]).forEach(m=>{ if(m.who==='you'&&m.fen&&m.bu&&m.bu!==m.pu) out.push({key:(g.key||g.link||g.d+'|'+g.vs)+'#'+m.ply,fen:m.fen,sol:[m.bu],vs:g.vs||'opponent',played:m.move,pu:(m.pu||'').slice(0,4),why:m.why||'',line:m.line||m.best||''}); })); return out; }
 function pzTitle(a){ const t=PZ_T.find(x=>x[0]===a); return t?t[1]:a.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()); }
 function pzSay(t,cls){ const m=$('pzMsg'); m.textContent=t||''; m.className='pzmsg mono'+(cls?' '+cls:''); }
@@ -1211,13 +1214,13 @@ function inRange(d){ return !range || (D(today())-D(d))/864e5 < range; }
 function renderGames(){ if(xReady){ renderInbox(); pull(false); }
   document.querySelectorAll('#range button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===range));
   const gs=S.games.map((g,idx)=>({g,idx})).filter(x=>inRange(x.g.d)).sort((a,b)=>a.g.d<b.g.d?1:a.g.d>b.g.d?-1:b.idx-a.idx);
-  const r=rapid(), rr=r.filter(x=>inRange(x.d)), W=gs.filter(x=>x.g.res==='W').length, L=gs.filter(x=>x.g.res==='L').length, Dr=gs.length-W-L;
-  $('gHead').textContent=r.length?r.at(-1).rapid+' rapid':'Your games';
-  const delta=rr.length>1?rr.at(-1).rapid-rr[0].rapid:null;
+  const r=rated(), rr=r.filter(x=>inRange(x.d)), W=gs.filter(x=>x.g.res==='W').length, L=gs.filter(x=>x.g.res==='L').length, Dr=gs.length-W-L;
+  $('gHead').textContent=r.length?r.at(-1).r+' '+rc():'Your games'; if(r.length&&S.prov){ const pv=document.createElement('span'); pv.className='mono foot'; pv.textContent=' provisional'; $('gHead').append(pv); }
+  const delta=rr.length>1?rr.at(-1).r-rr[0].r:null;
   $('stats').innerHTML=`<div><b>${gs.length}</b><span class="mono foot">Games</span></div><div><b>${W}–${L}${Dr?'–'+Dr:''}</b><span class="mono foot">${Dr?'W–L–D':'Won–lost'}</span></div><div><b>${delta===null?'0':(delta>=0?'+':'')+delta}</b><span class="mono foot">Rating</span></div>`;
   const svg=$('spark');
   if(rr.length<2){ svg.innerHTML='<line x1="0" y1="40" x2="300" y2="40" stroke="currentColor" stroke-opacity=".18" stroke-width="1" stroke-dasharray="2 6" vector-effect="non-scaling-stroke"/>'; }
-  else{ const v=rr.map(p=>+p.rapid), lo=Math.min(...v), hi=Math.max(...v), sp=Math.max(hi-lo,20), X=i=>4+i*(292/(v.length-1)), Y=x=>48-(x-lo)/sp*40;
+  else{ const v=rr.map(p=>+p.r), lo=Math.min(...v), hi=Math.max(...v), sp=Math.max(hi-lo,20), X=i=>4+i*(292/(v.length-1)), Y=x=>48-(x-lo)/sp*40;
     svg.innerHTML=`<path d="${v.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(v.length-1)}" cy="${Y(v.at(-1))}" r="3" fill="currentColor"/>`; }
   const losses=gs.filter(x=>x.g.res!=='W'), cnt={}; losses.forEach(x=>{ const r=x.g.reason; if(REASONS.includes(r)&&r!=='Opponent played well') cnt[r]=(cnt[r]||0)+1; });
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0], tl=$('gTop');
@@ -1691,10 +1694,10 @@ async function buildReview(c,side,prog,link){
   
   if(!out||typeof out.review!=='string') out={reason:W.reason,lesson:W.lesson,review:W.review};
   const reason=REASONS.concat(['Won cleanly']).includes(out.reason)?out.reason:(res==='W'?'Won cleanly':'Missed tactic');
-  const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:link||h.Link||'',
+  const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:link||h.Link||'',cls:(inboxOf(link||h.Link)||{}).cls||classOf(h.TimeControl),
     acc:facts.yourAccuracy,ccAcc:ccOf(link||h.Link,0),ccOpp:ccOf(link||h.Link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||'',k:m.k||''}))};
   if(prog.user&&prog.user!==S.user) throw new Error('user changed');
-  if(K){ ['d','vs','tc','res','side','opening','link'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
+  if(K){ ['d','vs','tc','res','side','opening','link','cls'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
   entry.key=entry.link||[entry.d,entry.vs,entry.res,moves.length,moves.slice(0,8).map(x=>x.san).join('')].join('|');
   { const it=inboxOf(entry.link); if(it&&it.uuid) entry.uuid=it.uuid; const g0=gid(entry.link); if(!entry.uuid&&/-/.test(g0)) entry.uuid=g0; if(it&&/-/.test(g0)) entry.link=it.url; }
   const ids=new Set(gameIds(entry));
@@ -1703,8 +1706,8 @@ async function buildReview(c,side,prog,link){
   S.games=S.games.filter(x=>!same(x));
   S.games.push(entry); if(S.games.length>300) S.games=S.games.slice(-300);
   [...S.games].sort((a,b)=>a.d<b.d?1:-1).slice(40).forEach(x=>{ delete x.mv; delete x.ev; delete x.cl; delete x.bm; });
-  const elo=+(side==='w'?h.WhiteElo:h.BlackElo), base=+(String(h.TimeControl||'').split('+')[0]);
-  if(!S.user&&elo&&base>=600&&!String(h.TimeControl).includes('/')){ const old=S.ratings.find(o=>o.d===entry.d)||{}; S.ratings=S.ratings.filter(o=>o.d!==entry.d).concat({d:entry.d,rapid:elo,puzzle:old.puzzle||null,rush:old.rush||null}); }
+  const elo=+(side==='w'?h.WhiteElo:h.BlackElo);
+  if(!S.user&&elo&&classOf(h.TimeControl)==='rapid'){ const old=S.ratings.find(o=>o.d===entry.d)||{}; S.ratings=S.ratings.filter(o=>o.d!==entry.d).concat({d:entry.d,rapid:elo,puzzle:old.puzzle||null,rush:old.rush||null}); }
   if(prog.quiet) entry.fresh=1;
   save();
   if(entry.d===today()){ const tl=tasksFor(entry.d), md=S.days[entry.d]||{}; tl.forEach((x,i)=>{ if((x[2]==='play'||x[2]==='review')&&!md[i]) toggleTask(entry.d,i,tl.length,true); }); }
@@ -1773,7 +1776,7 @@ $('bkRestore').onclick=()=>{ const raw=$('bkIn').value.trim(); if(!raw){ toast('
     toast('Restored',()=>{ S=JSON.parse(old); save(); if(typeof afterRestore==='function') afterRestore(); renderVisible(); }); }catch(e){ toast('That backup couldn’t be read'); } };
 /* ---- chess.com live games (standalone build) ---- */
 var API='https://api.chess.com/pub/player/';
-var pulling=false, pullAgain=false, inbox=[], queue=[], qTotal=0, qDone=0, curItem=null;
+var pulling=false, pullAgain=false, lastTry=0, lastErr='', inbox=[], queue=[], qTotal=0, qDone=0, curItem=null;
 try{ inbox=JSON.parse(ls.get('kc-inbox')||'[]'); }catch(e){ inbox=[]; }
 ME=(S.user||'').toLowerCase(); if(S.user&&!ls.get('kc-last-user')) ls.set('kc-last-user',S.user);
 
@@ -1790,13 +1793,30 @@ async function getJSON(url,tries){
   if(!r.ok){ const e=new Error('http '+r.status); e.code=r.status; throw e; }
   return r.json();
 }
-function resultFor(code){ return code==='win'?'W':['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'].includes(code)?'D':'L'; }
-function baseSecs(tc){ return String(tc||'').includes('/')?Infinity:parseInt(tc)||0; }
+/* chess.com's result codes, from its published API list. An unknown code counts as nothing rather than a guess. */
+const DRAW_CODES=['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'];
+const LOSS_CODES=['checkmated','timeout','resigned','lose','abandoned','kingofthehill','threecheck','bughousepartnerlose'];
+function resultFor(code){ return code==='win'?'W':DRAW_CODES.includes(code)?'D':LOSS_CODES.includes(code)?'L':null; }
+const isStandard=g=>!g.rules||g.rules==='chess';
 function wanted(g){
-  if(g.rules&&g.rules!=='chess') return false;
-  const b=baseSecs(g.time_control); if(b===Infinity) return false;
-  return (S.pull==='all')?b>=180:b>=600;
+  if(!isStandard(g)) return false;
+  const k=g.time_class||classOf(g.time_control);
+  return (S.pull==='all')?(k==='rapid'||k==='blitz'):k==='rapid';
 }
+/* Rapid if they play it (or have played nothing lately), else the class they play most. Only classes with a chess.com rating count. */
+function pickClass(st,counts){
+  const has=k=>!!(st&&st['chess_'+k]&&st['chess_'+k].last&&st['chess_'+k].last.rating), played=Object.values(counts).some(Boolean);
+  if(has('rapid')&&(counts.rapid||!played)) return 'rapid';
+  const rec=k=>{ const r=st['chess_'+k].record||{}; return (r.win||0)+(r.loss||0)+(r.draw||0); };
+  return Object.keys(CLASS_NAME).filter(has).sort((a,b)=>(counts[b]||0)-(counts[a]||0)||rec(b)-rec(a))[0]||null;
+}
+/* chess.com's own rule: base time plus 40 moves of increment. Takes "600+5", "1/86400", or our labels "10 min", "15|10", "Daily" */
+function classOf(tc){ tc=String(tc||''); if(!tc) return ''; if(/\/|daily/i.test(tc)) return 'daily';
+  let m=tc.match(/^(\d+)(?:\+(\d+))?$/), b, inc;
+  if(m){ b=+m[1]; inc=+(m[2]||0); } else { m=tc.match(/^(\d+)(?: min|\|(\d+))$/); if(!m) return ''; b=+m[1]*60; inc=+(m[2]||0); }
+  const t=b+40*inc; return t<180?'bullet':t<600?'blitz':'rapid'; }
+/* chess.com doesn't publish its cut-off. Glicko deviation above 110 is the usual "not settled yet" line (Lichess uses it). */
+const PROV_RD=110;
 function relTime(ms){ const m=Math.round((Date.now()-ms)/60000); if(m<1) return 'just now'; if(m<60) return m+' min ago'; const h=Math.round(m/60); if(h<24) return h+(h===1?' hour ago':' hours ago'); return fmtD(new Date(ms)); }
 function setSync(txt){ const el=$('syncLine'); if(!el) return; el.innerHTML=''; const sp=document.createElement('span'); sp.textContent=txt+' '; const b=document.createElement('button'); b.type='button'; b.className='quiet'; b.style.padding='0'; b.style.textDecoration='underline'; b.textContent='Check now'; b.onclick=()=>pull(true); el.append(sp,b); }
 
@@ -1805,24 +1825,32 @@ async function pull(force){
   if(pulling){ if(force) pullAgain=true; return; }
   const last=+ls.get('kc-pulled')||0;
   if(!force&&Date.now()-last<60e3){ setSync('Updated '+relTime(last)+'.'); return; }
-  pulling=true; pullAgain=false; setSync('Checking chess.com…');
+  /* a failed sync waits a minute too, or redrawing Games would retry it in a tight loop. Check now still forces one. */
+  if(!force&&lastErr&&Date.now()-lastTry<60e3){ setSync(lastErr); return; }
+  pulling=true; pullAgain=false; lastTry=Date.now(); lastErr=''; setSync('Checking chess.com…');
   const who=S.user, gone=()=>S.user!==who, stale=new Error('user changed');
   try{
     const st=await getJSON(API+encodeURIComponent(who)+'/stats'); if(gone()) throw stale;
-    const rp=st&&st.chess_rapid&&st.chess_rapid.last;
-    if(rp&&rp.rating) placeByRating(rp.rating); else if(st) S.placed=1;
-    if(rp&&rp.rating){ let d=rp.date?iso(new Date(rp.date*1000)):today(); const cur=rapid().at(-1); if(cur&&cur.d>d) d=cur.d;
-      if(!cur||cur.rapid!==rp.rating){ const old=S.ratings.find(o=>o.d===d)||{}; S.ratings=S.ratings.filter(o=>o.d!==d).concat(Object.assign({},old,{d,rapid:rp.rating})); } }
     const ar=await getJSON(API+encodeURIComponent(who)+'/games/archives'); if(gone()) throw stale;
     const found=[];
     for(const m of (ar.archives||[]).slice(-2)){ const j=await getJSON(m); if(gone()) throw stale; (j.games||[]).forEach(g=>found.push(g)); }
     const me=who.toLowerCase(), cutoff=Date.now()/1000-14*86400, t=today();
-    const mine=found.filter(g=>g.white&&g.black&&(g.white.username.toLowerCase()===me||g.black.username.toLowerCase()===me));
-    /* every finished game counts toward the streak, any time control */
+    /* standard chess only: variants (King of the Hill, Three-check, ...) don't count anywhere */
+    const mine=found.filter(g=>isStandard(g)&&g.white&&g.black&&(g.white.username.toLowerCase()===me||g.black.username.toLowerCase()===me));
+    const counts={}; mine.forEach(g=>{ const k=g.time_class||classOf(g.time_control); if(k) counts[k]=(counts[k]||0)+1; });
+    const cls=pickClass(st,counts), rp=cls&&st['chess_'+cls].last;
+    if(rp&&rp.rating){ S.rc=cls; S.prov=typeof rp.rd==='number'&&rp.rd>PROV_RD; placeByRating(rp.rating);
+      let d=rp.date?iso(new Date(rp.date*1000)):today(); const cur=rated().at(-1); if(cur&&cur.d>d) d=cur.d;
+      if(!cur||cur.r!==rp.rating){ const old=S.ratings.find(o=>o.d===d)||{}; S.ratings=S.ratings.filter(o=>o.d!==d).concat(Object.assign({},old,{d,[cls]:rp.rating})); } }
+    else if(st) S.placed=1;
+    /* every finished standard game counts toward the streak, any time control */
     const pl={};
     mine.forEach(g=>{ if(!g.end_time) return; const ds=iso(new Date(g.end_time*1000)), you=g.white.username.toLowerCase()===me?g.white:g.black, r=resultFor(you.result);
-      const a=pl[ds]||(pl[ds]=[0,0,0]); a[r==='W'?0:r==='L'?1:2]++; });
-    S.played=Object.assign({},S.played,pl);
+      if(!r) return; const a=pl[ds]||(pl[ds]=[0,0,0]); a[r==='W'?0:r==='L'?1:2]++; });
+    /* recount every day the pulled months cover, so a day once counted wrongly (a variant, an odd code) is corrected */
+    const from=found.reduce((a,g)=>g.end_time&&g.end_time<a?g.end_time:a,Infinity), fromD=from<Infinity?iso(new Date(from*1000)):t;
+    const keep={}; Object.keys(S.played||{}).forEach(ds=>{ if(ds<fromD) keep[ds]=S.played[ds]; });
+    S.played=Object.assign(keep,pl);
     if(mine.some(g=>wanted(g)&&iso(new Date(g.end_time*1000))===t)){
       const tl=tasksFor(t), md=S.days[t]||{}, pi=tl.findIndex(x=>x[2]==='play');
       if(pi>=0&&!md[pi]) toggleTask(t,pi,tl.length,true);
@@ -1833,15 +1861,15 @@ async function pull(force){
       if(g.uuid&&!e.uuid) e.uuid=g.uuid; if(gid(e.link)!==gid(g.url)) e.link=g.url; if(!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
       const a=g.accuracies[side], b=g.accuracies[o]; if(typeof a==='number'&&(e.ccAcc!==a||e.ccOpp!==b)){ e.ccAcc=a; e.ccOpp=b; ccN++; } });
     const logged=loggedIds();
-    inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!isLogged(logged,g.url,g.uuid)&&g.pgn)
+    inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!isLogged(logged,g.url,g.uuid)&&g.pgn&&resultFor((g.white.username.toLowerCase()===me?g.white:g.black).result))
       .sort((a,b)=>b.end_time-a.end_time).slice(0,12)
       .map(g=>{ const side=g.white.username.toLowerCase()===me?'w':'b', you=side==='w'?g.white:g.black, opp=side==='w'?g.black:g.white;
-        return {url:g.url,uuid:g.uuid||'',pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
+        return {url:g.url,uuid:g.uuid||'',pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),cls:g.time_class||classOf(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
     ls.set('kc-inbox',JSON.stringify(inbox)); ls.set('kc-pulled',String(Date.now()));
     save(); setSync('Updated just now.');
   }catch(e){
     if(e===stale){ pullAgain=true; }
-    else setSync(e&&e.code===404?'chess.com doesn’t know “'+S.user+'”. Check it in Plan.':e&&e.code===410?'That chess.com account is closed.':'Couldn’t reach chess.com. You can still paste a game.');
+    else { lastErr=e&&e.code===404?'chess.com doesn’t know “'+S.user+'”. Check it in Plan.':e&&e.code===410?'That chess.com account is closed.':'Couldn’t reach chess.com. You can still paste a game.'; setSync(lastErr); }
   }finally{ pulling=false; if(pullAgain&&S.user){ pullAgain=false; setTimeout(()=>pull(true),0); return; } renderVisible(); bgReview(); }
 }
 function inboxRefresh(){ const logged=loggedIds(); inbox=inbox.filter(x=>!isLogged(logged,x.url,x.uuid)); ls.set('kc-inbox',JSON.stringify(inbox)); }
