@@ -18,8 +18,8 @@
 <style>
 
 :root{
-  --bg:#F4F1EB; --surface:#FFFFFF; --ink:#151314; --on-ink:#F4F1EB; --field:#FFFFFF; --pill:#E8E4DC; --foot:#8B867E; --line:#E4DFD6;
-  --violet:#B59DFD; --on-violet:#151314; --tint:#EFE9FF; --err:#D96A55; --err-tint:rgba(217,106,85,.38);
+  --bg:#F4F1EB; --surface:#FFFFFF; --ink:#151314; --on-ink:#F4F1EB; --field:#FFFFFF; --pill:#E8E4DC; --foot:#66615A; --line:#E4DFD6;
+  --violet:#B59DFD; --on-violet:#151314; --tint:#EFE9FF; --err:#B3402C; --err-tint:rgba(217,106,85,.38); --violet-ink:#5B3FC4;
   --paper:#ECE8DF; --paper-ink:#110F10; --sq-l:#EFEAE1; --sq-d:#D3CBBB;
   --op:#3F7CF0; --mid:#EFA232; --end:#2FA874; --tac:#EC5B45;
   --q-b:#8E6CF0; --q-g:#3F7CF0; --q-B:#2FA874; --q-e:#6DBE8E; --q-o:#9A958C; --q-i:#E3A52C; --q-m:#E57E35; --q-x:#D9577A; --q-u:#D8433A;
@@ -29,12 +29,12 @@
   --out:cubic-bezier(.2,.7,.2,1); --in:cubic-bezier(.4,0,.9,.6);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#110F10; --surface:#212123; --ink:#FFFFFF; --on-ink:#110F10; --field:#212123; --pill:#2B2A2F; --foot:#7A7A7A; --line:#2A292D;
-  --violet:#B59DFD; --on-violet:#110F10; --tint:#2A2536; --err:#FF8F7A; --err-tint:rgba(255,143,122,.4); --sq-l:#3A3833; --sq-d:#2A2825;
+  --bg:#110F10; --surface:#212123; --ink:#FFFFFF; --on-ink:#110F10; --field:#212123; --pill:#2B2A2F; --foot:#A3A3A3; --line:#2A292D;
+  --violet:#B59DFD; --violet-ink:#C7B5FF; --on-violet:#110F10; --tint:#2A2536; --err:#FF8F7A; --err-tint:rgba(255,143,122,.4); --sq-l:#3A3833; --sq-d:#2A2825;
   --shadow:0 20px 40px -24px rgba(0,0,0,.9); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#110F10; --surface:#212123; --ink:#FFFFFF; --on-ink:#110F10; --field:#212123; --pill:#2B2A2F; --foot:#7A7A7A; --line:#2A292D;
-  --violet:#B59DFD; --on-violet:#110F10; --tint:#2A2536; --err:#FF8F7A; --err-tint:rgba(255,143,122,.4); --sq-l:#3A3833; --sq-d:#2A2825;
+  --bg:#110F10; --surface:#212123; --ink:#FFFFFF; --on-ink:#110F10; --field:#212123; --pill:#2B2A2F; --foot:#A3A3A3; --line:#2A292D;
+  --violet:#B59DFD; --violet-ink:#C7B5FF; --on-violet:#110F10; --tint:#2A2536; --err:#FF8F7A; --err-tint:rgba(255,143,122,.4); --sq-l:#3A3833; --sq-d:#2A2825;
   --shadow:0 20px 40px -24px rgba(0,0,0,.9); color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button,a,.row,.g,.tile,.week a{touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -216,11 +216,11 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .scrub .tag2.thr{color:var(--foot)}
 .moment .ln.thr i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--q-u);margin-right:6px}
 .tag2 .bdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--q-B);margin-right:6px;vertical-align:1px}
-.mono.foot.fresh{color:var(--violet-ink,#6B4FD8)}
+.mono.foot.fresh{color:var(--violet-ink)}
 .ico.played{background:var(--violet);color:var(--on-violet)}
 .ico.wait{background:none;color:var(--foot);border:1.5px dashed var(--foot)}
 .row .trail{flex:none;font:400 .78rem var(--mono);color:var(--foot)}
-.row .trail.go{color:var(--violet)}
+.row .trail.go{color:var(--violet-ink)}
 .pzboard{touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer;user-select:none;-webkit-user-select:none}
 .board.big{width:100%;height:auto;aspect-ratio:1;border-radius:10px}
 .pzwait{width:100%;aspect-ratio:1;border-radius:10px;background:var(--pill);opacity:.5}
@@ -229,7 +229,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .pzbtns button{font:400 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .pzbtns button.go{background:var(--violet);color:var(--on-violet)}
 #pzSeg .chip[aria-pressed=true]{background:var(--ink);color:var(--on-ink)}
-:root{--bd-l:#EAEAD2;--bd-d:#7C9A5E;--bd-hi:rgba(246,232,92,.55);--bd-err:rgba(226,88,62,.6)}
+:root{--bd-l:#E9DDC5;--bd-d:#A97F5A;--bd-hi:rgba(255,214,90,.55);--bd-err:rgba(214,72,48,.6)}
 .board .pw{fill:#fff;stroke:#33322f;stroke-width:2.3;stroke-linejoin:round}
 .board .pb{fill:#3a3936;stroke:#161514;stroke-width:2.3;stroke-linejoin:round}
 .board .pw .cut{fill:none;stroke:#33322f;stroke-width:2.6;stroke-linecap:round} .board .pb .cut{fill:none;stroke:#cfcdc4;stroke-width:2.6;stroke-linecap:round}
@@ -244,6 +244,21 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .opmoves{display:flex;flex-wrap:wrap;gap:2px 4px}
 .opmoves button{border:0;background:none;color:var(--foot);font:400 .78rem var(--mono);padding:6px 6px;border-radius:6px;cursor:pointer}
 .opmoves button[aria-current=true]{background:var(--pill);color:var(--ink)}
+.chip,.seg button,.back,.opmoves button,.mlist button,#revAll,#syncLine button,.topic .chip{min-height:44px}
+.opmoves button,.mlist button{min-width:44px}
+#syncLine button,#revAll{display:inline-flex;align-items:center}
+.verdict{display:flex;flex-direction:column;gap:10px}
+.verdict p{margin:0;font:400 1.02rem/1.5 var(--head)}
+.verdict .lesson{padding:12px 14px;border-left:3px solid var(--ink);background:var(--surface);border-radius:0 10px 10px 0;font-size:1.06rem}
+.verdict .lesson b{display:block;font:400 .66rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--foot);margin-bottom:4px}
+.verdict .lesson:empty,.verdict p:empty{display:none}
+details.qwrap{border:0}
+details.qwrap summary{padding:12px 0}
+.leak{display:grid;grid-template-columns:1fr 104px;gap:14px;align-items:center;padding:16px;border-radius:14px;background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer}
+.leak .lt{display:flex;flex-direction:column;gap:6px;min-width:0}
+.leak .lh{font:400 1.22rem/1.22 var(--head);letter-spacing:-.01em}
+.leak .ld{font:400 .92rem/1.45 var(--head);color:var(--foot)}
+.leak .lb .board{width:104px;height:104px;border-radius:6px}
 .qpill{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:26px;padding:0 10px 0 4px;border-radius:999px;font:400 .72rem var(--mono);color:var(--ink);background:var(--pill)}
 .qpill b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:999px;color:#fff;font:400 .7rem var(--mono)}
 .qual{display:grid;grid-template-columns:1fr auto auto;gap:0;border-radius:14px;overflow:hidden;background:var(--bg)}
@@ -421,6 +436,8 @@ body{margin:0}
       <svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><use href="#mk"/></svg>
       <div class="c bl" id="cFocus"></div><div class="c br" id="cStreak"></div>
     </a>
+    <a class="leak" id="leak" hidden><div class="lt"><span class="mono foot" id="leakTag"></span><span class="lh" id="leakHead"></span><span class="ld" id="leakDo"></span></div><div class="lb" id="leakBoard"></div></a>
+    <a class="row solo" id="leakPrac" hidden style="min-height:52px"><span class="t"><span></span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
     <div class="headblock" style="gap:10px">
       <div class="section"><span>Last 14 days</span><span id="stkLbl" style="color:var(--ink)"></span></div>
       <nav class="week" id="week" aria-label="Days you played, last 14 days"></nav>
@@ -487,6 +504,7 @@ body{margin:0}
   <section class="screen" id="s-game" hidden>
     <div class="bar"><button class="back" type="button" data-back="games"><svg aria-hidden="true"><use href="#chev-l"/></svg>Games</button><span class="mono foot" id="gdAcc"></span></div>
     <div class="headblock"><h1 id="gdHead"></h1><div class="mono foot" id="gdSub"></div></div>
+    <div class="verdict" id="gdVerdict"><p id="gdSum"></p><p class="lesson" id="gdLesson"></p></div>
     <div class="replay" id="gdReplay" hidden></div><div class="rows" id="gdBody"></div><div class="review" id="gdReview"></div><a class="row solo" id="gdCC" hidden target="_blank" rel="noopener" style="min-height:52px"><span class="t"><span>Open this game on chess.com</span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a><a class="row solo" id="gdOpen" hidden style="min-height:52px"><span class="t"><span></span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
     <div class="thumb"><button class="btn" type="button" id="gdDone">Done</button><button class="quiet" type="button" id="gdDel">Remove game</button></div>
   </section>
@@ -738,7 +756,7 @@ function goalText(){ return S.phase<4?'Phase '+(S.phase+1)+' by '+fmtD(target())
 function cardSig(){ const r=rapid(); const {pick}=nextTopic(); return [r.length?r.at(-1).rapid:'',S.phase,pick?pick.k:'x',streak()].join('|'); }
 function renderCard(){
   const r=rapid(), {P,pick}=nextTopic(), st=streak(), s=D(since());
-  $('cName').textContent=S.display||S.user||''; $('cNum').textContent=r.length?r.at(-1).rapid:'New';
+  $('cName').textContent=S.display||S.user||''; $('cNum').textContent=r.length?r.at(-1).rapid:'—'; $('card').setAttribute('aria-label',r.length?'Rapid rating '+r.at(-1).rapid+'. Opens your plan':'No rapid rating yet. Opens your plan');
   $('cSince').innerHTML='Training since<br>'+MONTHS[s.getMonth()]+' '+s.getFullYear();
   $('cPhase').innerHTML='Phase '+P.n+'<br>'+P.name;
   $('cFocus').innerHTML='Focus<br>'+(pick?pick.t[1]:'Phase gate');
@@ -757,7 +775,39 @@ function settle(){ if(settled) return; settled=true; renderCard(); if(bootPendin
 
 
 function trailRow(lead,title,sub,trail,onTap,goCls){ const b=row(lead,title,sub,'',onTap,`<span class="trail${goCls?' go':''}"></span>`); b.querySelector('.trail').textContent=trail||''; return b; }
+/* the habit costing the most games, from the mistakes the reviews already name */
+const LEAKS={
+ hung:{head:'You leave pieces where they can be taken',act:'Before you let go of a piece, ask what can capture it there, and what it stopped guarding.',theme:'hangingPiece',pz:'Loose pieces'},
+ shots:{head:'You miss moves that win material or mate',act:'Start every move by looking at their king: every check, then every capture.',theme:'fork',pz:'Forks'},
+ threats:{head:'You miss what your opponent is threatening',act:'After their move, ask what it attacks. Check their checks before you move.',theme:'mix',pz:'Mixed'},
+ time:{head:'You lose games you were winning on the clock',act:'When you are ahead, play simple moves fast and keep three minutes for the end.',theme:'',pz:''}};
+function leakOf(m){ const k=m.k||''; const w=String(m.why||'');
+  if(/^hung/.test(k)||(!k&&/hanging|put your .* on a square|left your|let .* win your/.test(w))) return 'hung';
+  if(/^missed(Mate|Capture|Fork)$/.test(k)||(!k&&/missed (a )?mate|missed .*(which wins|which attacks|hitting)/.test(w))) return 'shots';
+  if(/^allowed/.test(k)||(!k&&/allow(ed|s) (a forced mate|.*attacks)/.test(w))) return 'threats';
+  return ''; }
+function findLeak(){
+  const recent=S.games.map((g,idx)=>({g,idx})).filter(x=>x.g.moments||x.g.reason).sort((a,b)=>a.g.d<b.g.d?1:-1).slice(0,10);
+  if(!recent.length) return null; const tally={};
+  recent.forEach(({g,idx})=>{ const seen={};
+    (g.moments||[]).filter(m=>m.who==='you').forEach(m=>{ const L=leakOf(m); if(!L) return; const t=tally[L]||(tally[L]={games:0,times:0,ex:null,sub:{}}); t.times++; if(m.k) t.sub[m.k]=(t.sub[m.k]||0)+1; if(!seen[L]){ seen[L]=1; t.games++; } if(!t.ex&&m.fen&&m.pu) t.ex={g,idx,m}; });
+    if(g.reason==='Time trouble'){ const t=tally.time||(tally.time={games:0,times:0,ex:null,sub:{}}); t.games++; t.times++; if(!t.ex) t.ex={g,idx,m:null}; } });
+  const top=Object.entries(tally).sort((a,b)=>b[1].games-a[1].games||b[1].times-a[1].times)[0];
+  if(!top||top[1].games<1) return null; return {key:top[0],n:recent.length,...top[1]}; }
+function renderLeak(){
+  const a=$('leak'), pr=$('leakPrac'), L=findLeak(); a.hidden=pr.hidden=!L; if(!L) return;
+  const C=LEAKS[L.key]; let theme=C.theme, pzName=C.pz;
+  if(L.key==='shots'){ const s=L.sub; if((s.missedMate||0)>=(s.missedFork||0)&&(s.missedMate||0)>=(s.missedCapture||0)&&s.missedMate){ theme='mateIn2'; pzName='Mate in 2'; } else if((s.missedCapture||0)>(s.missedFork||0)){ theme='hangingPiece'; pzName='Loose pieces'; } }
+  $('leakTag').textContent='Your biggest leak';
+  $('leakHead').textContent=C.head+'.'; $('leakDo').textContent=(L.n>1?'It cost you in '+(L.games===L.n?'all '+L.n:L.games+' of your last '+L.n)+' reviewed games. ':'')+C.act;
+  const ex=L.ex, bx=$('leakBoard'); bx.innerHTML='';
+  if(ex&&ex.m&&ex.m.fen){ bx.innerHTML=boardSVG(ex.m.fen,ex.m.pu,ex.m.bu,ex.g.side==='b'); a.setAttribute('aria-label',C.head+'. Opens an example: '+ex.m.move+' against '+(ex.g.vs||'your opponent')); }
+  a.style.gridTemplateColumns=bx.innerHTML?'':'1fr';
+  a.onclick=()=>{ if(!ex) return; pendPly=ex.m&&typeof ex.m.ply==='number'?ex.m.ply+1:null; gdFrom='home'; location.hash='game-'+ex.idx; };
+  pr.hidden=!theme; if(theme){ pr.href='#puzzle-'+theme; pr.querySelector('.t span').textContent='Practise it: '+pzName+' puzzles'; pr.querySelector('.t .mono').textContent='10 puzzles on this pattern'; }
+}
 function renderHome(){
+  try{ renderLeak(); }catch(e){ $('leak').hidden=$('leakPrac').hidden=true; }
   const t=today(), m=S.days[t]||{}, st=streak(), pToday=playedOn(t), nT=nPlayed(pToday);
   renderCard();
   const wk=$('week'); wk.innerHTML=''; const first=D(t); first.setDate(first.getDate()-13);
@@ -1251,6 +1301,7 @@ function badgeSVG(sq,flip,code){
   const cx=Math.min(95.5,x-1.5), cy=Math.max(4.5,y+1.5);
   return `<circle cx="${cx}" cy="${cy}" r="4.4" fill="${q.col}" stroke="#fff" stroke-width=".8"/><text x="${cx}" y="${cy+1.75}" text-anchor="middle" font-size="${q.glyph.length>1?4.2:5}" font-family="ui-monospace,Menlo,monospace" fill="#fff">${q.glyph}</text>`;
 }
+let pendPly=null;
 function renderReplay(g){
   const box=$('gdReplay'), rp=replayData(g); box.innerHTML='';
   if(!rp||rp.fens.length<2){ box.hidden=true; return; } box.hidden=false;
@@ -1284,13 +1335,13 @@ function renderReplay(g){
   <div class="steps2"><button type="button" id="gFirst" aria-label="Start"><svg aria-hidden="true"><use href="#chev-l"/></svg><svg aria-hidden="true" style="margin-left:-10px"><use href="#chev-l"/></svg></button><button type="button" id="gPrev" aria-label="Previous move"><svg aria-hidden="true"><use href="#chev-l"/></svg></button><button type="button" id="gNext" aria-label="Next move"><svg aria-hidden="true"><use href="#chev-r"/></svg></button><button type="button" id="gKey" aria-label="Next key moment" style="font:400 .7rem var(--mono)">Next key</button></div>
   <div class="scrub"><div class="info"><span class="mvno" id="gMvNo"></span><span class="san" id="gSan"></span><span id="gQ"></span><span class="eval" id="gEval"></span><span class="tag2" id="gTag"></span><span class="tag2 thr" id="gThr"></span></div></div>
   ${rp.bm?'<div class="legend"><span><i style="background:var(--q-B)"></i>Best move</span><span><i style="background:var(--q-u)"></i>What it allows</span><span><i style="background:var(--violet)"></i>Your chance</span></div>':''}
-  ${qual}
+  ${cl?'<details class="qwrap"><summary>Move ratings</summary>'+qual+'</details>':qual}
   <details><summary>All moves</summary><div class="mlist" id="gList"></div></details>`;
   const keys=[]; for(let i=1;i<=n;i++){ const c=cl?cl[i-1]:''; if((c&&QNOTE[c]&&mineP(i))||(byPly[i]&&byPly[i].who==='you')||(c==='u'&&!mineP(i))) keys.push(i); }
   const list=$('gList'); let lh='';
   for(let i=1;i<=n;i+=2){ lh+=`<span class="no">${(i+1)/2}.</span>`; for(const k of [i,i+1]){ if(k>n){ lh+='<span></span>'; continue; } const c=cl?cl[k-1]:'', q=c&&QNOTE[c]?`<i style="color:${Q[c].col}">${Q[c].glyph}</i>`:''; lh+=`<button type="button" data-p="${k}">${rp.sans[k-1]}${q}</button>`; } }
   list.innerHTML=lh;
-  let at=keys.find(k=>mineP(k))||n;
+  let at=keys.find(k=>mineP(k))||n; if(pendPly!==null){ at=Math.min(n,pendPly); pendPly=null; }
   const show=i=>{ at=Math.max(0,Math.min(n,i));
     const m=byPly[at], uci=rp.ucis[at], c=cl&&at?cl[at-1]:'', you=at&&mineP(at);
     const bad=c&&'imxu'.includes(c);
@@ -1366,7 +1417,12 @@ function renderGame(idx){
     if(rtxt){ const tl=document.createElement('div'); tl.className='ln thr'; tl.innerHTML=m.who==='you'?'<i></i>':''; tl.append(m.who==='you'?'Allows '+rtxt:'Your chance: '+rtxt); txt.append(tl); }
     d.append(txt); body.append(d);
   });
-  body.hidden=!body.children.length; $('gdReview').textContent=g.review||g.lesson||'';
+  body.hidden=!body.children.length;
+  { const raw=String(g.review||''), lines=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+    let lesson=String(g.lesson||'').trim(); const li=lines.findIndex(x=>/^Lesson:/i.test(x)); if(li>=0){ if(!lesson) lesson=lines[li].replace(/^Lesson:\s*/i,''); lines.splice(li,1); }
+    const sum=lines.shift()||''; const covered=(g.moments||[]).filter(m=>m.who==='you').every(m=>m.why);
+    $('gdSum').textContent=sum; const L=$('gdLesson'); L.innerHTML=''; if(lesson){ const b=document.createElement('b'); b.textContent='Next game'; L.append(b,lesson); }
+    $('gdReview').textContent=covered&&(g.moments||[]).length?'':lines.join('\n'); $('gdReview').hidden=!$('gdReview').textContent; }
   { const oo=OPENINGS.find(x=>x.side===g.side&&OP_MATCH[x.id]&&OP_MATCH[x.id].test(g.opening||'')), a=$('gdOpen'); a.hidden=!oo; if(oo){ a.href='#open-'+oo.id; a.querySelector('.t span').textContent='Study the '+oo.name; a.querySelector('.t .mono').textContent='Lines for the opening in this game'; } }
   try{ renderReplay(g); }catch(e){ $('gdReplay').hidden=true; }
 }
@@ -1535,8 +1591,8 @@ function writeReview(o){ /* o: rows, mine, side, res, opp, opening, term, acc, o
   else reason=blunders?'Missed tactic':'No plan';
   let lesson=bad.length?LESSON[kind]:(o.res==='W'?'This is the standard to aim for.':'Against strong play, keep pieces protected and trade when behind.');
   if(reason==='Time trouble') lesson='When you are ahead, play safe moves quickly and keep time for the ending.';
-  const why={}; bad.forEach(b=>{ why[b.r.i]=b.why; });
-  return {reason,lesson,why,review:first+'\n\n'+(lines.join('\n')||'No large swings in this one.')+'\n\nLesson: '+lesson};
+  const why={}, kinds={}; bad.forEach(b=>{ why[b.r.i]=b.why; kinds[b.r.i]=b.k; });
+  return {reason,lesson,why,kind:kinds,review:first+'\n\n'+(lines.join('\n')||'No large swings in this one.')+'\n\nLesson: '+lesson};
 }
 
 async function analyzeGame(g,sans,side,ms,onStep,onCheck){
@@ -1626,7 +1682,7 @@ async function buildReview(c,side,prog,link){
   const rs=h.Result||'*', res=K?K.res:(rs==='1/2-1/2'||rs==='*'?'D':(rs==='1-0')===(side==='w')?'W':'L');
   const opp=K?(K.vs||'Opponent'):(side==='w'?(h.Black||'Opponent'):(h.White||'Opponent'));
   const W=writeReview({rows,mine,side,res,opp,opening:K?K.opening:openingName(h),term:h.Termination||(K&&K.reason==='Time trouble'?'time':''),acc:acc(mine),oppAcc:acc(theirs)});
-  moments.forEach(m=>{ if(m.who==='you'&&W.why[m._r.i]) m.why=W.why[m._r.i]; });
+  moments.forEach(m=>{ if(m.who==='you'&&W.why[m._r.i]){ m.why=W.why[m._r.i]; m.k=W.kind[m._r.i]; } });
   const facts={you:side==='w'?'White':'Black',opponent:opp,result:{W:'win',L:'loss',D:'draw'}[res],howItEnded:h.Termination||'',timeControl:K?K.tc:tcLabel(h.TimeControl),opening:K?K.opening:openingName(h),movesPlayed:total,
     yourAccuracy:acc(mine),opponentAccuracy:acc(theirs),yourBlunders:blunders.length,yourMistakes:mistakes.length,bestEvalYouReached:fmtEval(Math.max(...rows.map(r=>r.afterU))),finalEvalForYou:fmtEval(rows.at(-1).afterU),
     keyMoments:moments.map(m=>({who:m.who,move:m.move,whatWentWrong:m.why||'',evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate}))};
@@ -1636,7 +1692,7 @@ async function buildReview(c,side,prog,link){
   if(!out||typeof out.review!=='string') out={reason:W.reason,lesson:W.lesson,review:W.review};
   const reason=REASONS.concat(['Won cleanly']).includes(out.reason)?out.reason:(res==='W'?'Won cleanly':'Missed tactic');
   const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:link||h.Link||'',
-    acc:facts.yourAccuracy,ccAcc:ccOf(link||h.Link,0),ccOpp:ccOf(link||h.Link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||''}))};
+    acc:facts.yourAccuracy,ccAcc:ccOf(link||h.Link,0),ccOpp:ccOf(link||h.Link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||'',k:m.k||''}))};
   if(prog.user&&prog.user!==S.user) throw new Error('user changed');
   if(K){ ['d','vs','tc','res','side','opening','link'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
   entry.key=entry.link||[entry.d,entry.vs,entry.res,moves.length,moves.slice(0,8).map(x=>x.san).join('')].join('|');
@@ -1648,7 +1704,7 @@ async function buildReview(c,side,prog,link){
   S.games.push(entry); if(S.games.length>300) S.games=S.games.slice(-300);
   [...S.games].sort((a,b)=>a.d<b.d?1:-1).slice(40).forEach(x=>{ delete x.mv; delete x.ev; delete x.cl; delete x.bm; });
   const elo=+(side==='w'?h.WhiteElo:h.BlackElo), base=+(String(h.TimeControl||'').split('+')[0]);
-  if(elo&&base>=600&&!String(h.TimeControl).includes('/')){ const old=S.ratings.find(o=>o.d===entry.d)||{}; S.ratings=S.ratings.filter(o=>o.d!==entry.d).concat({d:entry.d,rapid:elo,puzzle:old.puzzle||null,rush:old.rush||null}); }
+  if(!S.user&&elo&&base>=600&&!String(h.TimeControl).includes('/')){ const old=S.ratings.find(o=>o.d===entry.d)||{}; S.ratings=S.ratings.filter(o=>o.d!==entry.d).concat({d:entry.d,rapid:elo,puzzle:old.puzzle||null,rush:old.rush||null}); }
   if(prog.quiet) entry.fresh=1;
   save();
   if(entry.d===today()){ const tl=tasksFor(entry.d), md=S.days[entry.d]||{}; tl.forEach((x,i)=>{ if((x[2]==='play'||x[2]==='review')&&!md[i]) toggleTask(entry.d,i,tl.length,true); }); }
@@ -1755,7 +1811,7 @@ async function pull(force){
     const st=await getJSON(API+encodeURIComponent(who)+'/stats'); if(gone()) throw stale;
     const rp=st&&st.chess_rapid&&st.chess_rapid.last;
     if(rp&&rp.rating) placeByRating(rp.rating); else if(st) S.placed=1;
-    if(rp&&rp.rating){ const d=rp.date?iso(new Date(rp.date*1000)):today(), cur=rapid().at(-1);
+    if(rp&&rp.rating){ let d=rp.date?iso(new Date(rp.date*1000)):today(); const cur=rapid().at(-1); if(cur&&cur.d>d) d=cur.d;
       if(!cur||cur.rapid!==rp.rating){ const old=S.ratings.find(o=>o.d===d)||{}; S.ratings=S.ratings.filter(o=>o.d!==d).concat(Object.assign({},old,{d,rapid:rp.rating})); } }
     const ar=await getJSON(API+encodeURIComponent(who)+'/games/archives'); if(gone()) throw stale;
     const found=[];
