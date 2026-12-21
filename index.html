@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Chess Coach">
-<meta name="theme-color" content="#F4F1EB">
+<meta name="theme-color" content="#F4F1EB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#110F10" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Daily chess training, game reviews and a plan.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -191,8 +192,8 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .moment.nob{grid-template-columns:1fr}
 .moment .mv{font:400 .8rem var(--mono);letter-spacing:.04em;color:var(--err)}
 .moment.gift .mv{color:var(--foot)}
-.moment .ev{font:400 .72rem var(--mono);color:var(--foot);margin-top:2px}
-.moment .ln{font:400 .78rem/1.55 var(--mono);color:var(--foot);overflow-wrap:anywhere;margin-top:8px}
+.moment .ev{font:400 1rem/1.45 var(--head);color:var(--ink);margin-top:4px}
+.moment .ln{font:400 1rem/1.45 var(--head);color:var(--ink);overflow-wrap:break-word;margin-top:8px}
 .moment .ln em{font-style:normal;color:var(--ink)}
 .board{width:140px;height:140px;border-radius:8px;display:block}
 .replay{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:18px;background:var(--surface)}
@@ -205,7 +206,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .scrub .info{display:flex;flex-direction:column;gap:6px;min-width:0}
 .scrub .mvno{font:400 .74rem var(--mono);color:var(--foot)}
 .scrub .san{font:400 1.6rem/1 var(--head);letter-spacing:-.02em}
-.scrub .eval{font:400 .8rem var(--mono)}
+.scrub .eval{font:400 1rem/1.4 var(--head)}
 .scrub .tag2{font:400 .72rem var(--mono);color:var(--err)}
 .scrub .tag2.gift{color:var(--foot)}
 .steps2{display:flex;gap:8px}
@@ -224,7 +225,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .pzboard{touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer;user-select:none;-webkit-user-select:none}
 .board.big{width:100%;height:auto;aspect-ratio:1;border-radius:10px}
 .pzwait{width:100%;aspect-ratio:1;border-radius:10px;background:var(--pill);opacity:.5}
-.pzmsg{min-height:2.6em;color:var(--foot);font-size:.78rem;line-height:1.3}
+.pzmsg{min-height:2.9em;color:var(--ink);font:400 1rem/1.45 var(--head)}
 .pzmsg.err{color:var(--err)} .pzmsg.ok{color:var(--q-B)}
 .pzbtns button{font:400 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .pzbtns button.go{background:var(--violet);color:var(--on-violet)}
@@ -240,7 +241,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .opinfo{display:flex;flex-direction:column;gap:6px;min-height:6.2em}
 .opmv{font:400 1.6rem/1 var(--head);letter-spacing:-.02em}
 .opwhy{line-height:1.45}
-#opNext{font-size:.74rem;color:var(--foot)} #opNext.ok{color:var(--q-B)}
+#opNext{font:400 1rem/1.45 var(--head);color:var(--ink)} #opNext.ok{color:var(--q-B)}
 .opmoves{display:flex;flex-wrap:wrap;gap:2px 4px}
 .opmoves button{border:0;background:none;color:var(--foot);font:400 .78rem var(--mono);padding:6px 6px;border-radius:6px;cursor:pointer}
 .opmoves button[aria-current=true]{background:var(--pill);color:var(--ink)}
@@ -257,7 +258,7 @@ details.qwrap summary{padding:12px 0}
 .leak{display:grid;grid-template-columns:1fr 104px;gap:14px;align-items:center;padding:16px;border-radius:14px;background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer}
 .leak .lt{display:flex;flex-direction:column;gap:6px;min-width:0}
 .leak .lh{font:400 1.22rem/1.22 var(--head);letter-spacing:-.01em}
-.leak .ld{font:400 .92rem/1.45 var(--head);color:var(--foot)}
+.leak .ld{font:400 1rem/1.45 var(--head);color:var(--ink)}
 .leak .lb .board{width:104px;height:104px;border-radius:6px}
 .qpill{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;min-height:26px;padding:0 10px 0 4px;border-radius:999px;font:400 .72rem var(--mono);color:var(--ink);background:var(--pill)}
 .qpill b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border-radius:999px;color:#fff;font:400 .7rem var(--mono)}
@@ -281,6 +282,11 @@ details.qwrap summary{padding:12px 0}
 @media (max-width:380px){.moment{grid-template-columns:120px 1fr}.moment .board{width:120px;height:120px}}
 .review{white-space:pre-wrap;font:400 1rem/1.6 var(--head);overflow-wrap:anywhere}
 .empty{color:var(--foot);padding:22px 4px;text-align:center}
+.sample{margin:0;padding:12px 14px;border-left:3px solid var(--violet);background:var(--surface);border-radius:0 10px 10px 0;display:flex;flex-direction:column;gap:4px}
+.sample figcaption{font:400 .66rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--foot)}
+.sample p{font:400 1.02rem/1.45 var(--head)}
+.did{font:400 1rem/1.45 var(--head);color:var(--ink)}
+.did:empty{display:none}
 
 textarea{width:100%;min-width:0;border:1.5px solid var(--line);border-radius:14px;background:var(--field);color:var(--ink);font:400 16px/1.5 var(--mono);padding:16px;resize:none;caret-color:var(--violet);height:28vh;min-height:140px;max-height:240px;transition:border-color .3s}
 textarea:focus{outline:none;border-color:var(--ink)}
@@ -312,8 +318,9 @@ nav.tabbar a svg{width:22px;height:22px}
 nav.tabbar a[aria-current=page]{color:var(--ink)}
 
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:999px;background:var(--ink);color:var(--on-ink);font:400 .7rem var(--mono);letter-spacing:.1em;text-transform:uppercase;max-width:calc(100% - 40px);animation:toastIn .5s var(--out) both}
-body.tabs .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.toast.dock{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+body.toasting nav.tabbar .in{opacity:0;pointer-events:none;transition:opacity .2s}
 .toast button{border:0;border-radius:999px;background:var(--on-ink);color:var(--ink);min-height:32px;padding:0 14px;font:inherit;letter-spacing:inherit;cursor:pointer}
 .intro .bar .mark rect{stroke-dasharray:90;stroke-dashoffset:90;animation:draw 1.2s var(--out) .15s forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
@@ -455,8 +462,11 @@ body{margin:0}
 
   <section class="screen" id="s-welcome" hidden>
     <div class="bar"><svg class="mark" aria-hidden="true"><use href="#mk"/></svg></div>
-    <div class="headblock"><h1>Your chess.com username</h1><div class="mono foot">Your rating and games load from your public chess.com profile.</div></div>
+    <div class="headblock"><h1>Your chess.com games, reviewed and explained in plain words.</h1></div>
+    <figure class="sample"><figcaption>From a game review</figcaption><p>29…Qd7 left your rook on a6 hanging, and 30.Bxa6 wins it. Better was 29…Rb6.</p></figure>
+    <div class="headblock" style="gap:10px"><label class="section" for="wUser"><span>Your chess.com username</span></label>
     <input class="field" id="wUser" type="text" inputmode="text" autocapitalize="off" autocorrect="off" autocomplete="username" spellcheck="false" placeholder="username" aria-label="chess.com username">
+    <div class="mono foot">Your rating and games load from your public chess.com profile.</div></div>
     <textarea class="field" id="wBk" hidden placeholder="Paste your backup here" aria-label="Backup to restore" style="height:110px;font:400 16px/1.4 var(--mono)"></textarea>
     <div class="mono foot" id="wMsg" aria-live="polite"></div>
     <div class="thumb">
@@ -469,8 +479,9 @@ body{margin:0}
   <section class="screen" id="s-day" hidden>
     <div class="bar"><button class="back" type="button" data-back="home"><svg aria-hidden="true"><use href="#chev-l"/></svg>Today</button><span style="display:flex;gap:4px"><button class="back" type="button" id="dayPrev" aria-label="Previous day" style="padding:8px"><svg aria-hidden="true"><use href="#chev-l"/></svg></button><button class="back" type="button" id="dayNext" aria-label="Next day" style="padding:8px"><svg aria-hidden="true"><use href="#chev-r"/></svg></button></span></div>
     <div class="headblock"><h1 id="dayHead"></h1><div class="mono foot" id="daySub"></div></div>
-    <div class="section" id="dayPracLbl"><span>Practice</span><span id="dayCount"></span></div>
+    <div class="section" id="dayPracLbl"><span>Practice</span></div>
     <div class="rows" id="dayTasks"></div>
+    <p class="did" id="dayDid"></p>
     <div class="section" id="dayGamesLbl"><span>Games</span><span id="dayGamesN"></span></div>
     <div class="glist" id="dayGames"></div>
     <div class="note" id="dayNote" hidden></div>
@@ -478,7 +489,7 @@ body{margin:0}
 
   <section class="screen" id="s-session" hidden>
     <div class="bar"><button class="back" type="button" data-back="home"><svg aria-hidden="true"><use href="#chev-l"/></svg>Today</button><span class="mono foot" id="sessCount"></span></div>
-    <div class="lanes v" id="sessLanes"></div>
+    <p class="did" id="sessDid"></p>
     <div class="sess" id="sessBody"></div>
     <div class="thumb">
       <button class="btn" type="button" id="sessDone">Done</button>
@@ -488,7 +499,7 @@ body{margin:0}
 
   <section class="screen" id="s-review" hidden>
     <div class="bar"><button class="back" type="button" data-back="games"><svg aria-hidden="true"><use href="#chev-l"/></svg>Back</button></div>
-    <div class="headblock"><h1>Review a game</h1><div class="mono foot">Paste it and it starts. Takes about 40 seconds.</div></div>
+    <div class="headblock"><h1>Review a game</h1><div class="mono foot">Paste it and it starts. Takes about 15 seconds.</div></div>
     <div class="howto" aria-label="Where to find the PGN in chess.com"><span>Game</span><svg class="chev foot" style="width:12px;height:12px" aria-hidden="true"><use href="#chev-r"/></svg><span>Share</span><svg class="chev foot" style="width:12px;height:12px" aria-hidden="true"><use href="#chev-r"/></svg><span>PGN</span><svg class="chev foot" style="width:12px;height:12px" aria-hidden="true"><use href="#chev-r"/></svg><span>Copy</span></div>
     <textarea id="pgnIn" placeholder="Paste here" aria-label="Game PGN" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
     <div class="mono foot" id="revMsg" aria-live="polite"></div>
@@ -506,7 +517,7 @@ body{margin:0}
     <div class="headblock"><h1 id="gdHead"></h1><div class="mono foot" id="gdSub"></div></div>
     <div class="verdict" id="gdVerdict"><p id="gdSum"></p><p class="lesson" id="gdLesson"></p></div>
     <div class="replay" id="gdReplay" hidden></div><div class="rows" id="gdBody"></div><div class="review" id="gdReview"></div><a class="row solo" id="gdCC" hidden target="_blank" rel="noopener" style="min-height:52px"><span class="t"><span>Open this game on chess.com</span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a><a class="row solo" id="gdOpen" hidden style="min-height:52px"><span class="t"><span></span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
-    <div class="thumb"><button class="btn" type="button" id="gdDone">Done</button><button class="quiet" type="button" id="gdDel">Remove game</button></div>
+    <div class="thumb"><button class="btn" type="button" id="gdDone">Back to games</button><button class="quiet" type="button" id="gdDel">Remove game</button></div>
   </section>
 
   <section class="screen" id="s-games" hidden>
@@ -516,12 +527,13 @@ body{margin:0}
     <div class="statline" id="stats"></div>
     <p class="mono foot" id="gTop" hidden></p>
     <p class="mono foot" id="syncLine"></p>
+    <svg class="spark" id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="section" id="revdHead"><span>Reviewed</span><span id="revdN"></span></div>
+    <div class="glist" id="gameList"></div>
     <div id="inbox" hidden style="display:flex;flex-direction:column;gap:12px">
-      <div class="section"><span>New from chess.com</span><button class="quiet" type="button" id="revAll" style="padding:0;color:var(--ink)">Review</button></div>
+      <div class="section"><span>Waiting for review</span><button class="quiet" type="button" id="revAll" style="padding:0;color:var(--ink)">Review</button></div>
       <div class="glist" id="inboxList"></div>
     </div>
-    <svg class="spark" id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <div class="glist" id="gameList"></div>
     <div class="thumb"><a class="btn" href="#review">Review a game</a></div>
   </section>
 
@@ -703,12 +715,29 @@ async function flush(){ timer=null; if(writing){pending=true;return;} writing=tr
   try{ await ref.set(JSON.parse(JSON.stringify(S))); }catch(e){ dirty=true; toast('Saved on this phone, sync paused'); }
   writing=false; if(pending){pending=false;flush();} }
 let toastT, undoFn=null;
-function toast(msg,undo){ const t=$('toast'); $('toastMsg').textContent=msg; $('toastBtn').hidden=!undo; undoFn=undo||null; t.hidden=true; void t.offsetWidth; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>{t.hidden=true;undoFn=null;},undo?5000:2400); }
-$('toastBtn').onclick=()=>{ if(undoFn) undoFn(); undoFn=null; $('toast').hidden=true; };
+function toast(msg,undo){ const t=$('toast'); $('toastMsg').textContent=msg; $('toastBtn').hidden=!undo; undoFn=undo||null; t.hidden=true; void t.offsetWidth; t.hidden=false; placeToast(); setTimeout(placeToast,450); setTimeout(placeToast,1100); clearTimeout(toastT); toastT=setTimeout(hideToast,undo?5000:2400); }
+function hideToast(){ $('toast').hidden=true; undoFn=null; document.body.classList.remove('toasting'); }
+/* A toast never covers a tap target. On Today, Games and Plan it takes the tab bar's place for a moment.
+   Elsewhere it goes in the lowest gap with no button, link or board under it, and moves if the page scrolls. */
+const TAPS='button,a,input,textarea,select,summary,.graph,.pzboard';
+function placeToast(){ const t=$('toast'); if(t.hidden) return;
+  const dock=document.body.classList.contains('tabs'); document.body.classList.toggle('toasting',dock); t.classList.toggle('dock',dock);
+  t.style.top=''; t.style.bottom=''; if(dock) return;
+  const vh=innerHeight, th=t.offsetHeight, gap=8, safeTop=parseFloat(getComputedStyle(document.body,'::before').height)||0, floor=vh-gap;
+  const tw=t.offsetWidth, left=(innerWidth-tw)/2, right=left+tw;
+  const busy=[...document.querySelectorAll(TAPS)].filter(el=>!t.contains(el)&&!el.closest('.screen.out,[hidden],nav.tabbar')&&(!el.checkVisibility||el.checkVisibility())).map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height&&r.bottom>0&&r.top<vh&&r.right>left&&r.left<right);
+  for(let y=floor-th;y>=safeTop+gap;y-=4){ if(!busy.some(r=>r.top<y+th+gap&&r.bottom>y-gap)){ t.style.top=y+'px'; t.style.bottom='auto'; return; } } }
+let toastRaf=0; addEventListener('scroll',()=>{ if(!toastRaf) toastRaf=requestAnimationFrame(()=>{ toastRaf=0; placeToast(); }); },{passive:true}); addEventListener('resize',placeToast); addEventListener('hashchange',()=>setTimeout(placeToast,0));
+$('toast').addEventListener('click',e=>{ if(!e.target.closest('button')) hideToast(); });
+$('toastBtn').onclick=()=>{ if(undoFn) undoFn(); hideToast(); };
 
 
-function applyTheme(){ const t=ls.get('kc-theme')||'light'; if(t==='system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',t);
+const DARK=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+/* the phone's setting until the player picks Light or Dark themselves */
+function applyTheme(){ const t=ls.get('kc-theme')||'system'; if(t==='system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',t);
+  const dark=t==='dark'||(t==='system'&&!!(DARK&&DARK.matches)); document.querySelectorAll('meta[name=theme-color]').forEach(m=>{ m.content=dark?'#110F10':'#F4F1EB'; });
   document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t)); }
+if(DARK&&DARK.addEventListener) DARK.addEventListener('change',applyTheme);
 document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{ ls.set('kc-theme',b.dataset.t); applyTheme(); });
 applyTheme();
 try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
@@ -751,9 +780,9 @@ function row(lead,title,sub,state,onTap,trail){
 }
 function taskArea(kind){ const k=KIND[kind]||KIND.rest; if(k.area==='study'){ const {pick}=nextTopic(); return pick?pick.t[2]:'none'; } return k.area; }
 function taskLinks(kind){ if(kind==='study'){ const {pick}=nextTopic(); return pick?pick.t[3]:[['Plan','#plan']]; } return (KIND[kind]||KIND.rest).links; }
-function gateStats(){ const start=since(); const rg=S.games.filter(g=>g.d>=start&&typeof g.bl==='number'&&(g.cls||classOf(g.tc))==='rapid').sort((x,y)=>x.d<y.d?-1:1).slice(-10);
+function gateStats(){ const rg=S.games.filter(g=>typeof g.bl==='number'&&(g.cls||classOf(g.tc))==='rapid').sort((x,y)=>x.d<y.d?-1:1).slice(-10);
   return {rg,avg:rg.length?rg.reduce((a,g)=>a+g.bl,0)/rg.length:null}; }
-function goalText(){ return S.phase<4?'Phase '+(S.phase+1)+' by '+fmtD(target()):'Finish by '+fmtD(target()); }
+function goalText(){ return 'Phase '+S.phase+' target '+fmtD(target()); }
 
 
 function cardSig(){ const r=rated(); const {pick}=nextTopic(); return [r.length?r.at(-1).r:'',rc(),S.phase,pick?pick.k:'x',streak()].join('|'); }
@@ -818,12 +847,13 @@ function renderHome(){
     a.className=[ds===t?'today':'',n?'done':''].join(' ').trim(); a.href='#day-'+ds;
     a.setAttribute('aria-label',DAYS[dayIdx(x)]+' '+fmtD(x)+(n?', played '+n+(n===1?' game':' games'):', no games'));
     a.innerHTML='<span>'+DAYS[dayIdx(x)][0]+'</span><b>'+x.getDate()+'</b>'+(n?'<i class="pm" aria-hidden="true">'+(n>9?'9+':n)+'</i>':''); wk.append(a); }
-  $('stkLbl').textContent=st?st+' day streak':'No streak yet';
+  const n14=[...wk.children].filter(a=>a.classList.contains('done')).length;
+  $('stkLbl').textContent=st?st+(st===1?' day':' days')+' in a row':n14?'Played '+n14+' of 14 days':'';
   $('goalTag').textContent=goalText();
   $('todaySrc').textContent=typeof pull==='function'?'From chess.com':'From your reviews';
   const box=$('todayRows'); box.innerHTML='';
-  if(nT) box.append(trailRow('<span class="ico played">'+CK+'</span>','Played '+nT+(nT===1?' game':' games'),wld(pToday),'Streak kept',()=>{ location.hash='day-'+t; }));
-  else box.append(trailRow('<span class="ico wait"><svg aria-hidden="true"><use href="#k-clock"/></svg></span>','No games yet today',st?'Play one to make it '+(st+1)+' days':'Play one to start a streak','Play →',()=>{ window.open('https://www.chess.com/play/online','_blank','noopener'); },true));
+  if(nT) box.append(trailRow('<span class="ico played">'+CK+'</span>','Played '+nT+(nT===1?' game':' games'),wld(pToday),'→',()=>{ location.hash='day-'+t; }));
+  else box.append(trailRow('<span class="ico wait"><svg aria-hidden="true"><use href="#k-clock"/></svg></span>','Time for a game','Play on chess.com, then review it here','Play →',()=>{ window.open('https://www.chess.com/play/online','_blank','noopener'); },true));
   const lens='<span class="ico none"><svg aria-hidden="true"><use href="#k-lens"/></svg></span>', R3={W:'Win',L:'Loss',D:'Draw'};
   if(typeof inbox!=='undefined') [...inbox].filter(it=>iso(new Date(it.end*1000))===t&&!(S.skipped||{})[it.url]).forEach(it=>{
     const busy=typeof bgUrl!=='undefined'&&bgUrl===it.url;
@@ -842,28 +872,34 @@ function gamesOn(ds){ return S.games.map((g,idx)=>({g,idx})).filter(x=>x.g.d===d
 
 
 let sessI=0, sessPinned=false;
+function andList(a){ return a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a.at(-1); }
+/* what was done on a day, as a sentence: "puzzles and opening ideas" */
+function didText(ds){ const m=S.days[ds]||{}; return andList(practice(ds).filter(o=>m[o.i]).map(o=>o.x[0].toLowerCase())); }
 function sessFirst(){ const t=today(), m=S.days[t]||{}; const o=practice(t).find(o=>!m[o.i]); return o?o.i:-1; }
 function renderSession(){
   const t=today(), list=tasksFor(t), m=S.days[t]||{};
   const pr=practice(t);
   if(sessI<0||sessI>=list.length||isAuto(list[sessI][2])) sessI=sessFirst(); if(sessI<0&&pr.length) sessI=pr[0].i;
-  lanes($('sessLanes'),pr.length,pr.filter(o=>m[o.i]).length);
+  const did=didText(t); $('sessDid').textContent=did?'Done today: '+did+'.':'';
   const body=$('sessBody'); body.innerHTML='';
   if(!pr.length||(practiceDone(t)&&!sessPinned)){
     $('sessCount').textContent=pr.length?'Complete':'';
     body.innerHTML=`${icon('none',true)}<div class="headblock"><h1>${pr.length?'Practice done':'No practice today'}</h1><div class="mono foot">${pr.length?'Nice work. ':''}Your streak counts days you play on chess.com.</div></div>`;
+    $('sessDid').textContent=''; if(did) body.querySelector('.mono').textContent='You did '+did+'. '+body.querySelector('.mono').textContent;
     $('sessDone').textContent='Back to today'; $('sessSkip').hidden=true; return;
   }
   const [title,sub,kind]=list[sessI], pk=nextTopic().pick, isDone=!!m[sessI];
   $('sessCount').textContent='Task '+(pr.findIndex(o=>o.i===sessI)+1)+' of '+pr.length;
   body.innerHTML=taskIcon(kind,true)+'<div class="headblock"><h1></h1><div class="mono foot"></div></div><div class="chips"></div>';
   body.querySelector('h1').textContent= kind==='study'&&pk ? pk.t[0] : title;
-  body.querySelector('.mono').textContent= kind==='study' ? '15 to 20 puzzles on this theme' : sub;
+  body.querySelector('.mono').textContent= isDone ? 'You did this today.' : kind==='study' ? '15 to 20 puzzles on this theme' : sub;
   chipLinks(body.querySelector('.chips'),taskLinks(kind));
   if(kind==='rush'){ const r=S.ratings.find(o=>o.d===t)||{}; body.insertAdjacentHTML('beforeend','<input class="field" id="rushIn" type="number" inputmode="numeric" placeholder="Your best score today" aria-label="Puzzle Rush score">'); if(r.rush) $('rushIn').value=r.rush; }
   if(kind==='reflect'){ body.insertAdjacentHTML('beforeend','<textarea class="field" id="noteIn" style="height:120px" placeholder="What cost you points this week, and one thing to focus on next" aria-label="Weekly reflection"></textarea>'); $('noteIn').value=(S.notes&&S.notes[t])||''; }
-  if(kind==='study'&&pk){ const b=document.createElement('button'); b.type='button'; b.className='quiet'; b.style.textAlign='left'; b.textContent='I know this topic now. Tick it off in my plan'; b.onclick=()=>{ S.topics[S.phase+'-'+pk.k]=true; save(); toast('Topic ticked off'); renderSession(); }; body.append(b); }
-  $('sessDone').textContent= isDone?'Mark not done':'Done'; $('sessSkip').hidden=isDone; $('sessSkip').textContent= practice(t).filter(o=>!m[o.i]).length>1?'Do this later':'Not now';
+  if(kind==='study'&&pk){ const b=document.createElement('button'); b.type='button'; b.className='quiet'; b.style.textAlign='left'; b.textContent='I know this topic now. Mark it learned in my plan'; b.onclick=()=>{ S.topics[S.phase+'-'+pk.k]=true; save(); toast('Marked as learned in your plan'); renderSession(); }; body.append(b); }
+  const left=pr.filter(o=>!m[o.i]&&o.i!==sessI).length;
+  $('sessDone').textContent= isDone?'Back to today':left?'Finished, next task':'Finished';
+  $('sessSkip').hidden=false; $('sessSkip').textContent= isDone?'Undo':left?'Do this later':'Not now';
 }
 $('sessDone').onclick=()=>{
   const t=today(), list=tasksFor(t), m=S.days[t]||{};
@@ -871,34 +907,32 @@ $('sessDone').onclick=()=>{
   const kind=(list[sessI]||[])[2];
   if(kind==='rush'&&$('rushIn')&&$('rushIn').value){ const v=+$('rushIn').value; const old=S.ratings.find(o=>o.d===t)||{d:t}; S.ratings=S.ratings.filter(o=>o.d!==t).concat(Object.assign({},old,{d:t,rush:v})); save(); }
   if(kind==='reflect'&&$('noteIn')){ S.notes=Object.assign({},S.notes); const v=$('noteIn').value.trim(); if(v) S.notes[t]=v; else delete S.notes[t]; save(); }
-  if(m[sessI]){ toggleTask(t,sessI,list.length,false); renderSession(); return; }
+  if(m[sessI]){ location.hash='home'; return; }
   toggleTask(t,sessI,list.length,true); sessPinned=false;
   const nx=list.findIndex((x,i)=>!S.days[t][i]&&!isAuto(x[2]));
   if(nx<0){ fadeSwap(()=>{ renderSession(); }); toast('Session complete'); } else { sessI=nx; fadeSwap(renderSession); }
 };
-$('sessSkip').onclick=()=>{ const t=today(), list=tasksFor(t), m=S.days[t]||{}; const order=list.map((_,i)=>(sessI+1+i)%list.length).filter(i=>!m[i]&&i!==sessI&&!isAuto(list[i][2])); sessPinned=false; if(order.length){ sessI=order[0]; fadeSwap(renderSession); } else location.hash='home'; };
+$('sessSkip').onclick=()=>{ const t=today(), list=tasksFor(t), m=S.days[t]||{};
+  if(m[sessI]){ toggleTask(t,sessI,list.length,false); sessPinned=true; renderSession(); return; } const order=list.map((_,i)=>(sessI+1+i)%list.length).filter(i=>!m[i]&&i!==sessI&&!isAuto(list[i][2])); sessPinned=false; if(order.length){ sessI=order[0]; fadeSwap(renderSession); } else location.hash='home'; };
 function fadeSwap(fn){ const b=$('sessBody'); if(RM){ fn(); return; } b.style.transition='opacity .25s cubic-bezier(.4,0,.9,.6)'; b.style.opacity='0'; setTimeout(()=>{ fn(); b.style.transition='none'; b.style.transform='translateY(10px)'; void b.offsetWidth; b.style.transition='opacity .5s cubic-bezier(.2,.7,.2,1),transform .5s cubic-bezier(.2,.7,.2,1)'; b.style.opacity='1'; b.style.transform='none'; },260); }
 
 
 let dayId=null;
 function renderDay(ds){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||'')){ location.hash='home'; return; } dayId=ds;
-  const d=D(ds), t=today(), list=tasksFor(ds), m=S.days[ds]||{}, p=playedOn(ds), age=(D(t)-d)/864e5, canEdit=ds<=t&&age<=7;
+  const d=D(ds), t=today(), m=S.days[ds]||{}, p=playedOn(ds);
   $('dayHead').textContent=(ds===t?'Today':DAYS[dayIdx(d)])+', '+fmtD(d);
   $('daySub').textContent= ds>t?'Coming up':nPlayed(p)?'Played '+nPlayed(p)+(nPlayed(p)===1?' game: ':' games: ')+wld(p):'No games played';
-  const pr=practice(ds), did=pr.filter(o=>m[o.i]).length, showPrac=ds===t?pr.length>0:did>0;
-  $('dayPracLbl').hidden=$('dayTasks').hidden=!showPrac; $('dayCount').textContent=pr.length?did+' of '+pr.length:'';
+  /* today: open the task. Other days: what was done, in words. No tick boxes. */
+  const pr=practice(ds), did=didText(ds), isToday=ds===t;
+  $('dayPracLbl').hidden=!(isToday?pr.length:did); $('dayTasks').hidden=!isToday||!pr.length;
+  $('dayDid').textContent=!isToday&&did?'You did '+did+'.':'';
   const shift=k=>{ const x=D(ds); x.setDate(x.getDate()+k); return iso(x); };
   $('dayPrev').onclick=()=>{ location.hash='day-'+shift(-1); };
   $('dayNext').disabled=ds>=t; $('dayNext').style.opacity=ds>=t?'.3':''; $('dayNext').onclick=()=>{ if(ds<t) location.hash='day-'+shift(1); };
   const box=$('dayTasks'); box.innerHTML='';
-  pr.forEach(({x:[title,sub,kind],i})=>{ const on=!!m[i];
-    const act=()=>{ try{ if(ds===t){ sessI=i; sessPinned=true; location.hash='session'; return; } if(!canEdit){ toast('Days older than a week can’t be changed'); return; } toggleTask(ds,i,list.length); renderDay(ds); toast((S.days[ds][i]?'Ticked for ':'Unticked for ')+DAYS[dayIdx(D(ds))]); }catch(e){ toast('Couldn’t save that: '+(e&&e.message||e)); } };
-    const b=row(taskIcon(kind),title,sub,on?'toggle-on':'toggle-off',null); let fired=0, px=0, py=0;
-    b.addEventListener('pointerdown',e=>{ px=e.clientX; py=e.clientY; });
-    b.addEventListener('pointerup',e=>{ if(e.pointerType==='mouse'||Math.hypot(e.clientX-px,e.clientY-py)>10) return; fired=Date.now(); act(); });
-    b.addEventListener('click',()=>{ if(Date.now()-fired<700) return; act(); });
-    box.append(b); });
+  if(isToday) pr.forEach(({x:[title,sub,kind],i})=>{ const on=!!m[i];
+    box.append(trailRow(taskIcon(kind),title,on?'Done today':sub,on?'Done':'Start →',()=>{ if(kind==='puzzles'){ location.hash='puzzle'; return; } if(kind==='openings'){ location.hash='open'; return; } sessI=i; sessPinned=true; location.hash='session'; },!on)); });
   const gs=gamesOn(ds), gl=$('dayGames'); gl.innerHTML='';
   $('dayGamesN').textContent=gs.length?gs.length+(gs.length===1?' game':' games'):'';
   if(gs.length) gs.forEach(({g,idx})=>gl.append(gameRow(g,idx))); else gl.innerHTML='<p class="empty mono">No games reviewed this day</p>';
@@ -917,7 +951,7 @@ let viewPhase=null;
 function renderPlan(){
   const P=PHASES[S.phase-1], t=target(), raw=Math.ceil((t-D(today()))/864e5), days=Math.abs(raw), done=P.topics.filter((_,k)=>S.topics[P.n+'-'+k]).length;
   $('phaseLbl').textContent='Phase '+P.n+', '+P.name.toLowerCase(); $('goalTag2').hidden=true;
-  $('cdNum').textContent=days; $('cdLbl').textContent= raw<0 ? (days===1?'day':'days')+' past your target of '+fmtD(t)+'. The gate matters more than the date.' : (days===1?'day':'days')+(S.phase<4?' until your phase '+(S.phase+1)+' target, '+fmtD(t):' until the end of the program, '+fmtD(t));
+  $('cdNum').textContent=days; $('cdLbl').textContent= raw<0 ? (days===1?'day':'days')+' past your phase '+P.n+' target of '+fmtD(t)+'. The gate matters more than the date.' : (days===1?'day':'days')+' left in phase '+P.n+(S.phase<4?'':', the last one')+'. Target: '+fmtD(t)+'.';
   lanes($('cdLanes'),P.topics.length,done);
   const {rg,avg}=gateStats(), r=rated(), kv=$('gateKv'), lines=[['Topics studied',done+' of '+P.topics.length]];
   if(P.gate.blunders){ lines.push(['Rapid games reviewed',Math.min(rg.length,P.gate.games)+' of '+P.gate.games]); lines.push(['Blunders per game',avg===null?'no games yet':avg.toFixed(1)+', aim under '+P.gate.blunders]); }
@@ -1225,7 +1259,7 @@ function renderGames(){ if(xReady){ renderInbox(); pull(false); }
   const losses=gs.filter(x=>x.g.res!=='W'), cnt={}; losses.forEach(x=>{ const r=x.g.reason; if(REASONS.includes(r)&&r!=='Opponent played well') cnt[r]=(cnt[r]||0)+1; });
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0], tl=$('gTop');
   tl.hidden=!top; if(top) tl.textContent='Most losses come from: '+top[0].toLowerCase()+' ('+top[1]+' of '+losses.length+')';
-  const gl=$('gameList'); gl.innerHTML='';
+  const gl=$('gameList'); gl.innerHTML=''; $('revdN').textContent=gs.length?gs.length+(gs.length===1?' game':' games'):'';
   if(!gs.length){ gl.innerHTML=`<p class="empty mono">${S.games.length?'No games in this range':'Review your first game to start the log'}</p>`; return; }
   gs.slice(0,gShow).forEach(({g,idx})=>gl.append(gameRow(g,idx)));
   if(gs.length>gShow){ const mb=document.createElement('button'); mb.type='button'; mb.className='quiet'; mb.textContent='Show older games ('+(gs.length-gShow)+')'; mb.onclick=()=>{ gShow+=40; renderGames(); }; gl.append(mb); }
@@ -1335,7 +1369,7 @@ function renderReplay(g){
     <line id="gCur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--violet)" stroke-width="2" vector-effect="non-scaling-stroke"/>
   </svg>
   <div class="scrub"><div id="gBoard"></div></div>
-  <div class="steps2"><button type="button" id="gFirst" aria-label="Start"><svg aria-hidden="true"><use href="#chev-l"/></svg><svg aria-hidden="true" style="margin-left:-10px"><use href="#chev-l"/></svg></button><button type="button" id="gPrev" aria-label="Previous move"><svg aria-hidden="true"><use href="#chev-l"/></svg></button><button type="button" id="gNext" aria-label="Next move"><svg aria-hidden="true"><use href="#chev-r"/></svg></button><button type="button" id="gKey" aria-label="Next key moment" style="font:400 .7rem var(--mono)">Next key</button></div>
+  <div class="steps2"><button type="button" id="gFirst" aria-label="Start"><svg aria-hidden="true"><use href="#chev-l"/></svg><svg aria-hidden="true" style="margin-left:-10px"><use href="#chev-l"/></svg></button><button type="button" id="gPrev" aria-label="Previous move"><svg aria-hidden="true"><use href="#chev-l"/></svg></button><button type="button" id="gNext" aria-label="Next move"><svg aria-hidden="true"><use href="#chev-r"/></svg></button><button type="button" id="gKey" style="font:400 .7rem var(--mono);flex:2">Next big moment</button></div>
   <div class="scrub"><div class="info"><span class="mvno" id="gMvNo"></span><span class="san" id="gSan"></span><span id="gQ"></span><span class="eval" id="gEval"></span><span class="tag2" id="gTag"></span><span class="tag2 thr" id="gThr"></span></div></div>
   ${rp.bm?'<div class="legend"><span><i style="background:var(--q-B)"></i>Best move</span><span><i style="background:var(--q-u)"></i>What it allows</span><span><i style="background:var(--violet)"></i>Your chance</span></div>':''}
   ${cl?'<details class="qwrap"><summary>Move ratings</summary>'+qual+'</details>':qual}
@@ -1360,7 +1394,7 @@ function renderReplay(g){
     $('gMvNo').textContent=at?('Move '+no+(white?', White':', Black')+(you?', you':'')):'Start';
     $('gSan').textContent=at?(white?no+'.':no+'…')+rp.sans[at-1]:'Start';
     $('gQ').innerHTML=c&&Q[c]?`<span class="qpill"><b style="background:${Q[c].col}">${Q[c].glyph}</b>${Q[c].name}</span>`:'';
-    $('gEval').textContent=fmtEval(rp.ev[at]);
+    $('gEval').textContent=standingNow(rp.ev[at])+'.';
     const tg=$('gTag'); tg.className='tag2'+(you&&bad?'':' gift');
     const bt=bestSan?(white?no+'.':no+'…')+bestSan:'';
     tg.innerHTML=''; if(bt){ tg.insertAdjacentHTML('beforeend','<i class="bdot"></i>'); tg.append((m&&m.who==='you'&&m.missedMate?'Missed mate. ':'')+'Best was '+bt); }
@@ -1396,6 +1430,8 @@ async function rateGame(g,rb){
   if(wake) wake.release().catch(()=>{});
   const gi=S.games.indexOf(g); if(location.hash==='#game-'+gi) renderGame(gi);
 }
+/* keep "24…Qxe4+" on one line: a line can break after an ellipsis */
+const glue=t=>String(t).replace(/…/g,'…\u2060');
 function renderGame(idx){
   const g=S.games[idx]; if(!g){ location.hash='games'; return; } gdIdx=idx;
   if(g.fresh){ delete g.fresh; save(); }
@@ -1414,10 +1450,10 @@ function renderGame(idx){
     if(m.fen) d.insertAdjacentHTML('beforeend',m.who==='you'?boardSVG(m.fen,m.pu,m.bu,flip,null,null,ru):boardSVG(m.fen,m.pu,ru||null,flip,null,'var(--violet)'));
     const txt=document.createElement('div');
     const mv=document.createElement('div'); mv.className='mv'; mv.textContent=m.move+(m.who==='opponent'?', their slip':m.missedMate?', mate missed':'');
-    const ev=document.createElement('div'); ev.className='ev'; ev.textContent=m.evalBefore+' to '+m.evalAfter; txt.append(mv,ev);
-    if(m.why){ const wy=document.createElement('div'); wy.className='ln'; wy.textContent=m.why.replace(/^\S+\s/,'').replace(/^./,ch=>ch.toUpperCase()); txt.append(wy); }
-    if(m.who==='you'&&(m.line||m.best)){ const ln=document.createElement('div'); ln.className='ln'; ln.append('Better was '); const em=document.createElement('em'); em.textContent=m.line||m.best; ln.append(em); txt.append(ln); }
-    if(rtxt){ const tl=document.createElement('div'); tl.className='ln thr'; tl.innerHTML=m.who==='you'?'<i></i>':''; tl.append(m.who==='you'?'Allows '+rtxt:'Your chance: '+rtxt); txt.append(tl); }
+    const ev=document.createElement('div'); ev.className='ev'; ev.textContent=swingText(m.evalBefore,m.evalAfter); txt.append(mv,ev);
+    if(m.why){ const wy=document.createElement('div'); wy.className='ln'; wy.textContent=glue(m.why.replace(/^\S+\s/,'').replace(/^./,ch=>ch.toUpperCase())); txt.append(wy); }
+    if(m.who==='you'&&(m.line||m.best)){ const ln=document.createElement('div'); ln.className='ln'; ln.append('Better was '); const em=document.createElement('em'); em.textContent=glue(m.line||m.best); ln.append(em); txt.append(ln); }
+    if(rtxt){ const tl=document.createElement('div'); tl.className='ln thr'; tl.innerHTML=m.who==='you'?'<i></i>':''; tl.append(glue(m.who==='you'?'Allows '+rtxt:'Your chance: '+rtxt)); txt.append(tl); }
     d.append(txt); body.append(d);
   });
   body.hidden=!body.children.length;
@@ -1428,6 +1464,7 @@ function renderGame(idx){
     $('gdReview').textContent=covered&&(g.moments||[]).length?'':lines.join('\n'); $('gdReview').hidden=!$('gdReview').textContent; }
   { const oo=OPENINGS.find(x=>x.side===g.side&&OP_MATCH[x.id]&&OP_MATCH[x.id].test(g.opening||'')), a=$('gdOpen'); a.hidden=!oo; if(oo){ a.href='#open-'+oo.id; a.querySelector('.t span').textContent='Study the '+oo.name; a.querySelector('.t .mono').textContent='Lines for the opening in this game'; } }
   try{ renderReplay(g); }catch(e){ $('gdReplay').hidden=true; }
+  $('gdDone').textContent=gdFrom==='home'?'Back to today':gdFrom==='plan'?'Back to plan':/^day-/.test(gdFrom)?'Back to that day':'Back to games';
 }
 $('gdDone').onclick=()=>{ location.hash=gdFrom; };
 $('gdDel').onclick=()=>{ const idx=gdIdx; if(idx===null) return; const removed=S.games.splice(idx,1)[0]; save(); location.hash='games'; toast('Game removed',()=>{ S.games.splice(idx,0,removed); save(); renderGames(); }); };
@@ -1479,6 +1516,13 @@ async function evalFen(fen,deep){ const p=await takeW(); if(!p) throw new Error(
 const whiteVal=(r,turn)=>{ const v=r.mate!==null?(r.mate>0?10000-r.mate:-10000-r.mate):r.cp; return turn==='w'?v:-v; };
 const winPct=cp=>50+50*(2/(1+Math.exp(-0.00368208*Math.max(-2000,Math.min(2000,cp))))-1);
 const fmtEval=v=>Math.abs(v)>=9000?(v>0?'mate for you':'mate against you'):(v>=0?'+':'\u2212')+Math.abs(v/100).toFixed(1);
+/* the evaluation in coach words, from the player's side: "even", "slightly better", "losing", ... */
+function standing(v){ if(Math.abs(v)>=9000) return v>0?'having a forced mate':'facing a forced mate'; const a=Math.abs(v);
+  return a<50?'even':(a<150?'slightly ':'')+(a<300?(v>0?'better':'worse'):(v>0?'winning':'losing')); }
+function standingNow(v){ const w=standing(v); return w==='even'?'The position is even':Math.abs(v)>=9000?(v>0?'You have a forced mate':'You face a forced mate'):'You’re '+w; }
+/* saved reviews hold "+0.3", "−2.1" or "mate for you"; turn them back into a number */
+function evalOf(t){ t=String(t||''); if(/mate for you/.test(t)) return 10000; if(/mate against/.test(t)) return -10000; const n=parseFloat(t.replace('\u2212','-')); return isNaN(n)?null:n*100; }
+function swingText(a,b){ const x=evalOf(a), y=evalOf(b); if(x===null||y===null) return ''; return 'You went from '+standing(x)+' to '+standing(y)+'.'; }
 function sanLine(fen,ucis,n){ const t=new Chess(fen),o=[]; for(const u of ucis.slice(0,n)){ const mv=t.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}); if(!mv) break; o.push(mv.san); } return o; }
 function numbered(fen,sans){ let no=+fen.split(' ')[5], w=fen.split(' ')[1]==='w', s=''; sans.forEach((m,i)=>{ if(w) s+=no+'.'+m+' '; else { s+=(i===0?no+'…':'')+m+' '; no++; } w=!w; }); return s.trim(); }
 function cleanPgn(t){ let s=t.replace(/\{[^}]*\}/g,' ').replace(/;[^\n]*/g,' ').replace(/\$\d+/g,' '); let p; do{ p=s; s=s.replace(/\([^()]*\)/g,' '); }while(s!==p); return s.replace(/[ \t]+/g,' '); }
@@ -1546,7 +1590,7 @@ function explainMove(r){
     if(t.length>=2) return {k:'allowedFork',why:`${tag} allowed ${replyTxt}, which attacks ${nameTargets(t,true)} at once.`,fix:bestTxt?'Better was '+bestTxt+'.':''}; } }catch(e){} }
   if(rc&&rc.gain-took>=1) return {k:'lostPawn',why:`${tag} lost ${rc.piece==='p'?'a pawn':'material'} to ${replyTxt}.`,fix:bestTxt?'Better was '+bestTxt+'.':''};
   const big=Math.abs(r.beforeU)>=9000||Math.abs(r.afterU)>=9000;
-  return {k:'other',why:big?`${tag} changed the evaluation from ${fmtEval(r.beforeU)} to ${fmtEval(r.afterU)}.`:`${tag} cost you about ${((r.beforeU-r.afterU)/100).toFixed(1)} pawns: the evaluation went from ${fmtEval(r.beforeU)} to ${fmtEval(r.afterU)}.`,fix:r.pv&&r.pv.length?'Better was '+numbered(r.fenBefore,r.pv.slice(0,3))+'.':(bestTxt?'Better was '+bestTxt+'.':'')};
+  return {k:'other',why:big?`${tag} turned the game: you went from ${standing(r.beforeU)} to ${standing(r.afterU)}.`:`${tag} cost you about ${((r.beforeU-r.afterU)/100).toFixed(1)} pawns: you went from ${standing(r.beforeU)} to ${standing(r.afterU)}.`,fix:r.pv&&r.pv.length?'Better was '+numbered(r.fenBefore,r.pv.slice(0,3))+'.':(bestTxt?'Better was '+bestTxt+'.':'')};
 }
 const LESSON={
   missedMate:'When their king is exposed, look at every check before anything else.',
