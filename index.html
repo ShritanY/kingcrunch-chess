@@ -1600,8 +1600,13 @@ async function reviewGame(){
 }
 /* The analysis itself, with no screen attached: the paste box and the background reviewer both use it */
 /* the same chess.com game can show up under slightly different addresses: compare by its number */
-function gid(u){ u=String(u||''); const m=u.match(/\/game\/(?:live|daily)\/(\d+)/)||u.match(/(\d{6,})/); return m?m[1]:u; }
-function ccOf(url,k){ if(!url||typeof inbox==='undefined') return undefined; const it=inbox.find(x=>x.url===url); return it&&it.cc&&typeof it.cc[k]==='number'?it.cc[k]:undefined; }
+function gid(u){ u=String(u||''); const m=u.match(/\/game\/(?:live|daily)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d+)(?![\w-])/i); return m?m[1].toLowerCase():u; }
+/* every id a saved game is known by: its game number and, when known, chess.com's long code */
+function gameIds(x){ const o=[]; if(x.link) o.push(gid(x.link)); if(x.uuid) o.push(String(x.uuid).toLowerCase()); return o; }
+function loggedIds(){ const set=new Set(); S.games.forEach(x=>gameIds(x).forEach(k=>set.add(k))); return set; }
+function isLogged(set,url,uuid){ return set.has(gid(url))||(!!uuid&&set.has(String(uuid).toLowerCase())); }
+function inboxOf(url){ if(!url||typeof inbox==='undefined') return null; const k=gid(url); return inbox.find(x=>gid(x.url)===k||(x.uuid&&x.uuid.toLowerCase()===k))||null; }
+function ccOf(url,k){ const it=inboxOf(url); return it&&it.cc&&typeof it.cc[k]==='number'?it.cc[k]:undefined; }
 async function buildReview(c,side,prog,link){
   prog=prog||{};
   const h=c.header(), moves=c.history({verbose:true});
@@ -1632,9 +1637,12 @@ async function buildReview(c,side,prog,link){
   const reason=REASONS.concat(['Won cleanly']).includes(out.reason)?out.reason:(res==='W'?'Won cleanly':'Missed tactic');
   const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:link||h.Link||'',
     acc:facts.yourAccuracy,ccAcc:ccOf(link||h.Link,0),ccOpp:ccOf(link||h.Link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||''}))};
+  if(prog.user&&prog.user!==S.user) throw new Error('user changed');
   if(K){ ['d','vs','tc','res','side','opening','link'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
   entry.key=entry.link||[entry.d,entry.vs,entry.res,moves.length,moves.slice(0,8).map(x=>x.san).join('')].join('|');
-  const same=x=>(x.key||x.link)===entry.key||(!!entry.link&&!!x.link&&gid(x.link)===gid(entry.link));
+  { const it=inboxOf(entry.link); if(it&&it.uuid) entry.uuid=it.uuid; const g0=gid(entry.link); if(!entry.uuid&&/-/.test(g0)) entry.uuid=g0; if(it&&/-/.test(g0)) entry.link=it.url; }
+  const ids=new Set(gameIds(entry));
+  const same=x=>(x.key||x.link)===entry.key||gameIds(x).some(k=>ids.has(k));
   const dup=S.games.some(same);
   S.games=S.games.filter(x=>!same(x));
   S.games.push(entry); if(S.games.length>300) S.games=S.games.slice(-300);
@@ -1709,33 +1717,22 @@ $('bkRestore').onclick=()=>{ const raw=$('bkIn').value.trim(); if(!raw){ toast('
     toast('Restored',()=>{ S=JSON.parse(old); save(); if(typeof afterRestore==='function') afterRestore(); renderVisible(); }); }catch(e){ toast('That backup couldn’t be read'); } };
 /* ---- chess.com live games (standalone build) ---- */
 var API='https://api.chess.com/pub/player/';
-var corsOk=null, pulling=false, inbox=[], queue=[], qTotal=0, qDone=0, curItem=null;
+var pulling=false, pullAgain=false, inbox=[], queue=[], qTotal=0, qDone=0, curItem=null;
 try{ inbox=JSON.parse(ls.get('kc-inbox')||'[]'); }catch(e){ inbox=[]; }
 ME=(S.user||'').toLowerCase(); if(S.user&&!ls.get('kc-last-user')) ls.set('kc-last-user',S.user);
 
-function jsonp(url){
-  return new Promise((res,rej)=>{
-    const cb='kc'+Math.random().toString(36).slice(2), el=document.createElement('script');
-    const clean=()=>{ clearTimeout(t); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } el.remove(); };
-    const t=setTimeout(()=>{ clean(); rej(new Error('timeout')); },15000);
-    window[cb]=d=>{ clean(); res(d); };
-    el.onerror=()=>{ clean(); rej(new Error('unreachable')); };
-    el.src=url+(url.includes('?')?'&':'?')+'callback='+cb;
-    document.head.append(el);
-  });
-}
 async function getJSON(url,tries){
   tries=tries||0;
-  if(corsOk!==false){
-    let r;
-    try{ r=await fetch(url,{headers:{Accept:'application/json'}}); }
-    catch(e){ if(corsOk===true) throw e; corsOk=false; return jsonp(url); }
-    if(r.status===404){ const e=new Error('not_found'); e.code=404; throw e; }
-    if(r.status===429&&tries<3){ await new Promise(z=>setTimeout(z,1500*(tries+1))); return getJSON(url,tries+1); }
-    if(!r.ok) throw new Error('http '+r.status);
-    corsOk=true; return r.json();
-  }
-  return jsonp(url);
+  const ac=typeof AbortController==='function'?new AbortController():null, tm=setTimeout(()=>{ if(ac) ac.abort(); },15000);
+  let r;
+  try{ r=await fetch(url,{headers:{Accept:'application/json'},signal:ac?ac.signal:undefined}); }
+  catch(e){ clearTimeout(tm); if(tries<1&&!(ac&&ac.signal.aborted)){ await new Promise(z=>setTimeout(z,1200)); return getJSON(url,tries+1); } const er=new Error(ac&&ac.signal.aborted?'timeout':'unreachable'); er.code=0; throw er; }
+  clearTimeout(tm);
+  if(r.status===404){ const e=new Error('not_found'); e.code=404; throw e; }
+  if(r.status===410){ const e=new Error('closed'); e.code=410; throw e; }
+  if(r.status===429&&tries<3){ await new Promise(z=>setTimeout(z,1500*(tries+1))); return getJSON(url,tries+1); }
+  if(!r.ok){ const e=new Error('http '+r.status); e.code=r.status; throw e; }
+  return r.json();
 }
 function resultFor(code){ return code==='win'?'W':['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'].includes(code)?'D':'L'; }
 function baseSecs(tc){ return String(tc||'').includes('/')?Infinity:parseInt(tc)||0; }
@@ -1748,20 +1745,22 @@ function relTime(ms){ const m=Math.round((Date.now()-ms)/60000); if(m<1) return 
 function setSync(txt){ const el=$('syncLine'); if(!el) return; el.innerHTML=''; const sp=document.createElement('span'); sp.textContent=txt+' '; const b=document.createElement('button'); b.type='button'; b.className='quiet'; b.style.padding='0'; b.style.textDecoration='underline'; b.textContent='Check now'; b.onclick=()=>pull(true); el.append(sp,b); }
 
 async function pull(force){
-  if(!S.user||pulling) return;
+  if(!S.user) return;
+  if(pulling){ if(force) pullAgain=true; return; }
   const last=+ls.get('kc-pulled')||0;
   if(!force&&Date.now()-last<60e3){ setSync('Updated '+relTime(last)+'.'); return; }
-  pulling=true; setSync('Checking chess.com…');
+  pulling=true; pullAgain=false; setSync('Checking chess.com…');
+  const who=S.user, gone=()=>S.user!==who, stale=new Error('user changed');
   try{
-    const st=await getJSON(API+encodeURIComponent(S.user)+'/stats');
+    const st=await getJSON(API+encodeURIComponent(who)+'/stats'); if(gone()) throw stale;
     const rp=st&&st.chess_rapid&&st.chess_rapid.last;
     if(rp&&rp.rating) placeByRating(rp.rating); else if(st) S.placed=1;
     if(rp&&rp.rating){ const d=rp.date?iso(new Date(rp.date*1000)):today(), cur=rapid().at(-1);
       if(!cur||cur.rapid!==rp.rating){ const old=S.ratings.find(o=>o.d===d)||{}; S.ratings=S.ratings.filter(o=>o.d!==d).concat(Object.assign({},old,{d,rapid:rp.rating})); } }
-    const ar=await getJSON(API+encodeURIComponent(S.user)+'/games/archives');
+    const ar=await getJSON(API+encodeURIComponent(who)+'/games/archives'); if(gone()) throw stale;
     const found=[];
-    for(const m of (ar.archives||[]).slice(-2)){ const j=await getJSON(m); (j.games||[]).forEach(g=>found.push(g)); }
-    const me=S.user.toLowerCase(), cutoff=Date.now()/1000-14*86400, t=today();
+    for(const m of (ar.archives||[]).slice(-2)){ const j=await getJSON(m); if(gone()) throw stale; (j.games||[]).forEach(g=>found.push(g)); }
+    const me=who.toLowerCase(), cutoff=Date.now()/1000-14*86400, t=today();
     const mine=found.filter(g=>g.white&&g.black&&(g.white.username.toLowerCase()===me||g.black.username.toLowerCase()===me));
     /* every finished game counts toward the streak, any time control */
     const pl={};
@@ -1773,21 +1772,23 @@ async function pull(force){
       if(pi>=0&&!md[pi]) toggleTask(t,pi,tl.length,true);
     }
     /* chess.com includes accuracy in its public data only for games reviewed on chess.com */
-    const byLink={}; S.games.forEach(x=>{ if(x.link) byLink[gid(x.link)]=x; });
-    let ccN=0; mine.forEach(g=>{ const e=byLink[gid(g.url)]; if(!e||!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
+    const byLink={}; S.games.forEach(x=>gameIds(x).forEach(k=>{ byLink[k]=x; }));
+    let ccN=0; mine.forEach(g=>{ const e=byLink[gid(g.url)]||(g.uuid&&byLink[String(g.uuid).toLowerCase()]); if(!e) return;
+      if(g.uuid&&!e.uuid) e.uuid=g.uuid; if(gid(e.link)!==gid(g.url)) e.link=g.url; if(!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
       const a=g.accuracies[side], b=g.accuracies[o]; if(typeof a==='number'&&(e.ccAcc!==a||e.ccOpp!==b)){ e.ccAcc=a; e.ccOpp=b; ccN++; } });
-    const logged=new Set(S.games.map(g=>g.link).filter(Boolean).map(gid));
-    inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!logged.has(gid(g.url))&&g.pgn)
+    const logged=loggedIds();
+    inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!isLogged(logged,g.url,g.uuid)&&g.pgn)
       .sort((a,b)=>b.end_time-a.end_time).slice(0,12)
       .map(g=>{ const side=g.white.username.toLowerCase()===me?'w':'b', you=side==='w'?g.white:g.black, opp=side==='w'?g.black:g.white;
-        return {url:g.url,pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
+        return {url:g.url,uuid:g.uuid||'',pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
     ls.set('kc-inbox',JSON.stringify(inbox)); ls.set('kc-pulled',String(Date.now()));
     save(); setSync('Updated just now.');
   }catch(e){
-    setSync(e&&e.code===404?'chess.com doesn’t know “'+S.user+'”. Check it in Plan.':'Couldn’t reach chess.com. You can still paste a game.');
-  }finally{ pulling=false; renderVisible(); bgReview(); }
+    if(e===stale){ pullAgain=true; }
+    else setSync(e&&e.code===404?'chess.com doesn’t know “'+S.user+'”. Check it in Plan.':e&&e.code===410?'That chess.com account is closed.':'Couldn’t reach chess.com. You can still paste a game.');
+  }finally{ pulling=false; if(pullAgain&&S.user){ pullAgain=false; setTimeout(()=>pull(true),0); return; } renderVisible(); bgReview(); }
 }
-function inboxRefresh(){ const logged=new Set(S.games.map(g=>g.link).filter(Boolean).map(gid)); inbox=inbox.filter(x=>!logged.has(gid(x.url))); ls.set('kc-inbox',JSON.stringify(inbox)); }
+function inboxRefresh(){ const logged=loggedIds(); inbox=inbox.filter(x=>!isLogged(logged,x.url,x.uuid)); ls.set('kc-inbox',JSON.stringify(inbox)); }
 function visibleInbox(){ const sk=S.skipped||{}; return inbox.filter(x=>!sk[x.url]); }
 function renderInbox(){
   inboxRefresh();
@@ -1830,7 +1831,7 @@ async function bgReview(){
       if(!c.load_pgn(cleanPgn(it.pgn),{sloppy:true})||c.history().length<2){ S.skipped=Object.assign({},S.skipped,{[it.url]:Date.now()}); save(); continue; }
       try{ await engine(); }catch(e){ break; }
       bgUrl=it.url; renderInbox();
-      let r=null, fails=0; try{ r=await buildReview(c,it.side,{quiet:true,d:iso(new Date(it.end*1000))},it.url); }catch(e){ r=null; }
+      let r=null; try{ r=await buildReview(c,it.side,{quiet:true,d:iso(new Date(it.end*1000)),user:S.user},it.url); }catch(e){ r=null; }
       bgUrl=null; if(!r) break;
       inbox=inbox.filter(x=>x.url!==it.url); inboxRefresh(); renderVisible();
       const idx=S.games.indexOf(r.entry);
@@ -1855,7 +1856,7 @@ $('wGo').onclick=async()=>{
   $('wGo').disabled=true; msg.textContent='Looking you up…';
   let prof=null;
   try{ prof=await getJSON(API+encodeURIComponent(name.toLowerCase())); }
-  catch(e){ $('wGo').disabled=false; msg.className='mono err'; msg.textContent=e&&e.code===404?'chess.com has no player called “'+name+'”.':'Couldn’t reach chess.com. Check the spelling and your connection.'; return; }
+  catch(e){ $('wGo').disabled=false; msg.className='mono err'; msg.textContent=e&&e.code===404?'chess.com has no player called “'+name+'”.':e&&e.code===410?'That chess.com account is closed.':e&&e.message==='timeout'?'chess.com is taking too long to answer. Try again in a moment.':'Couldn’t reach chess.com. Check your connection and try again.'; return; }
   const pretty=(prof&&prof.url&&prof.url.split('/').pop())||name;
   const nu=name.toLowerCase(), prevU=ls.get('kc-last-user');
   if(prevU&&prevU!==nu&&!bk){ ls.set('kc-state-'+prevU,JSON.stringify(S)); const back=ls.get('kc-state-'+nu);
