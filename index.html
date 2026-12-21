@@ -104,6 +104,10 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .seg{display:flex;gap:4px;flex-wrap:wrap}
 .seg button{border:0;background:none;color:var(--foot);border-radius:999px;min-height:32px;padding:0 13px;font:400 .7rem var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .3s var(--out),color .3s}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--on-ink)}
+/* four phase tabs on one line, even at 320px: the status sits under the label */
+.seg.phases{display:grid;grid-template-columns:repeat(4,1fr)}
+.seg.phases button{padding:0 4px;letter-spacing:.06em;white-space:nowrap;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
+.seg.phases small{font-size:.6rem;opacity:.75}
 
 
 .lanes{display:flex;gap:6px}
@@ -336,6 +340,8 @@ body{margin:0}
 .stage{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}
 @media (max-height:800px){.screen{gap:14px}.row{min-height:54px;padding-block:8px}.card .num{font-size:clamp(3.6rem,20vw,5.4rem)}.btn{min-height:50px}}
 @media (max-height:700px){#s-home .card{aspect-ratio:1.9/1}}
+/* on a narrow phone the wide card is too short and the name runs into Focus */
+@media (max-height:700px) and (max-width:360px){#s-home .card{aspect-ratio:1.586/1}}
 .g.inb{padding:0}
 .inb-main{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 4px 10px 10px;background:none;border:0;color:var(--ink);text-align:left;font:inherit;cursor:pointer;touch-action:manipulation}
 .inb-x{flex:none;width:46px;align-self:stretch;background:none;border:0;border-left:1px solid var(--line);color:var(--foot);display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
@@ -554,7 +560,7 @@ body{margin:0}
     <div class="section"><span>Focus</span><span class="foot">Study follows this</span></div>
     <div class="tiles" id="tiles"></div>
     <div class="section"><span>Topics</span><span id="topicCount"></span></div>
-    <div class="seg" id="phaseSeg" style="margin-top:-8px"></div>
+    <div class="seg phases" id="phaseSeg" style="margin-top:-8px"></div>
     <div class="rows" id="topicList"></div>
     <div class="rows">
       <a class="row" href="#open"><span class="ico op"><svg aria-hidden="true"><use href="#i-op"/></svg></span><span class="t"><span>Openings</span><span class="mono">Learn and drill your lines</span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
@@ -804,14 +810,16 @@ function gateStats(){ const rg=S.games.filter(g=>typeof g.bl==='number'&&(g.cls|
 function goalText(){ return 'Phase '+S.phase+' target '+fmtD(target()); }
 
 
-function cardSig(){ const r=rated(); const {pick}=nextTopic(); return [r.length?r.at(-1).r:'',rc(),S.phase,pick?pick.k:'x',streak()].join('|'); }
+/* the best rating in the class in use: chess.com's stats best, else the highest we have seen */
+function bestOf(){ const v=rated().map(x=>+x.r).concat((S.best||{})[rc()]||[]); return v.length?Math.max(...v):null; }
+function cardSig(){ const r=rated(); const {pick}=nextTopic(); return [r.length?r.at(-1).r:'',bestOf(),rc(),S.phase,pick?pick.k:'x',streak()].join('|'); }
 function renderCard(){
   const r=rated(), {P,pick}=nextTopic(), s=D(since()), cls=CLASS_NAME[rc()]||'Rapid';
   $('cName').textContent=S.display||S.user||''; $('cNum').textContent=r.length?r.at(-1).r:'—'; $('card').setAttribute('aria-label',r.length?cls+' rating '+r.at(-1).r+(S.prov?', provisional':'')+'. Opens your plan':'No '+cls.toLowerCase()+' rating yet. Opens your plan');
   $('cSince').innerHTML='Training since<br>'+MONTHS[s.getMonth()]+' '+s.getFullYear();
   $('cPhase').innerHTML='Phase '+P.n+'<br>'+P.name;
   $('cFocus').innerHTML='Focus<br>'+(pick?pick.t[1]:'Phase gate');
-  $('cStreak').innerHTML='Rating<br>'+cls+(S.prov?', provisional':'');
+  const top=bestOf(); $('cStreak').innerHTML='Best '+cls.toLowerCase()+'<br>'+(top||'—')+(top&&S.prov?', provisional':'');
 }
 let settled=false, bootPending=false;
 function bootCard(force){
@@ -987,7 +995,7 @@ function renderPlan(){
   });
   if(!viewPhase||viewPhase>4) viewPhase=S.phase;
   const ps=$('phaseSeg'); ps.innerHTML='';
-  PHASES.forEach(Q=>{ const b=document.createElement('button'); b.type='button'; b.setAttribute('aria-pressed',Q.n===viewPhase); b.textContent='Phase '+Q.n+(Q.n===S.phase?' (now)':S.gates[Q.n]?' (done)':''); b.onclick=()=>{ viewPhase=Q.n; renderPlan(); }; ps.append(b); });
+  PHASES.forEach(Q=>{ const b=document.createElement('button'); b.type='button'; b.setAttribute('aria-pressed',Q.n===viewPhase); const st=Q.n===S.phase?'Now':S.gates[Q.n]?'Done':''; b.textContent='Phase '+Q.n; if(st){ const sm=document.createElement('small'); sm.textContent=st; b.append(sm); b.setAttribute('aria-label','Phase '+Q.n+', '+st.toLowerCase()); } b.onclick=()=>{ viewPhase=Q.n; renderPlan(); }; ps.append(b); });
   const V=PHASES[viewPhase-1], vdone=V.topics.filter((_,k)=>S.topics[V.n+'-'+k]).length;
   $('topicCount').textContent=vdone+' of '+V.topics.length;
   const tl=$('topicList'); tl.innerHTML='';
@@ -1270,9 +1278,9 @@ function renderGames(){ if(xReady){ renderInbox(); pull(false); }
   const r=rated(), rr=r.filter(x=>inRange(x.d)), W=gs.filter(x=>x.g.res==='W').length, L=gs.filter(x=>x.g.res==='L').length, Dr=gs.length-W-L;
   $('gHead').textContent=r.length?r.at(-1).r+' '+rc():'Your games'; if(r.length&&S.prov){ const pv=document.createElement('span'); pv.className='mono foot'; pv.textContent=' provisional'; $('gHead').append(pv); }
   const delta=rr.length>1?rr.at(-1).r-rr[0].r:null;
-  $('stats').innerHTML=`<div><b>${gs.length}</b><span class="mono foot">Games</span></div><div><b>${W}–${L}${Dr?'–'+Dr:''}</b><span class="mono foot">${Dr?'W–L–D':'Won–lost'}</span></div><div><b>${delta===null?'0':(delta>=0?'+':'')+delta}</b><span class="mono foot">Rating</span></div>`;
-  const svg=$('spark');
-  if(rr.length<2){ svg.innerHTML='<line x1="0" y1="40" x2="300" y2="40" stroke="currentColor" stroke-opacity=".18" stroke-width="1" stroke-dasharray="2 6" vector-effect="non-scaling-stroke"/>'; }
+  $('stats').innerHTML=`<div><b>${gs.length}</b><span class="mono foot">Games</span></div><div><b>${W}–${L}${Dr?'–'+Dr:''}</b><span class="mono foot">${Dr?'W–L–D':'Won–lost'}</span></div><div><b>${delta===null?'—':(delta>=0?'+':'')+delta}</b><span class="mono foot">Rating</span></div>`;
+  const svg=$('spark'); svg.style.display=rr.length<2?'none':'';
+  if(rr.length<2) svg.innerHTML='';
   else{ const v=rr.map(p=>+p.r), lo=Math.min(...v), hi=Math.max(...v), sp=Math.max(hi-lo,20), X=i=>4+i*(292/(v.length-1)), Y=x=>48-(x-lo)/sp*40;
     svg.innerHTML=`<path d="${v.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(v.length-1)}" cy="${Y(v.at(-1))}" r="3" fill="currentColor"/>`; }
   const losses=gs.filter(x=>x.g.res!=='W'), cnt={}; losses.forEach(x=>{ const r=x.g.reason; if(REASONS.includes(r)&&r!=='Opponent played well') cnt[r]=(cnt[r]||0)+1; });
@@ -1389,7 +1397,7 @@ function renderReplay(g){
     <line id="gCur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--violet)" stroke-width="2" vector-effect="non-scaling-stroke"/>
   </svg>
   <div class="scrub"><div id="gBoard"></div></div>
-  <div class="steps2"><button type="button" id="gFirst" aria-label="Start"><svg aria-hidden="true"><use href="#chev-l"/></svg><svg aria-hidden="true" style="margin-left:-10px"><use href="#chev-l"/></svg></button><button type="button" id="gPrev" aria-label="Previous move"><svg aria-hidden="true"><use href="#chev-l"/></svg></button><button type="button" id="gNext" aria-label="Next move"><svg aria-hidden="true"><use href="#chev-r"/></svg></button><button type="button" id="gKey" style="font:400 .7rem var(--mono);flex:2">Next big moment</button></div>
+  <div class="steps2"><button type="button" id="gFirst" aria-label="Start"><svg aria-hidden="true"><use href="#chev-l"/></svg><svg aria-hidden="true" style="margin-left:-10px"><use href="#chev-l"/></svg></button><button type="button" id="gPrev" aria-label="Previous move"><svg aria-hidden="true"><use href="#chev-l"/></svg></button><button type="button" id="gNext" aria-label="Next move"><svg aria-hidden="true"><use href="#chev-r"/></svg></button><button type="button" id="gKey" aria-label="Next big moment" style="font:400 .7rem var(--mono);flex:2;white-space:nowrap">Big moment</button></div>
   <div class="scrub"><div class="info"><span class="mvno" id="gMvNo"></span><span class="san" id="gSan"></span><span id="gQ"></span><span class="eval" id="gEval"></span><span class="tag2" id="gTag"></span><span class="tag2 thr" id="gThr"></span></div></div>
   ${rp.bm?'<div class="legend"><span><i style="background:var(--q-B)"></i>Best move</span><span><i style="background:var(--q-u)"></i>What it allows</span><span><i style="background:var(--violet)"></i>Your chance</span></div>':''}
   ${cl?'<details class="qwrap"><summary>Move ratings</summary>'+qual+'</details>':qual}
@@ -1910,6 +1918,7 @@ async function pull(force){
     const pk=['rapid','blitz'].find(k=>st&&st['chess_'+k]&&st['chess_'+k].last&&st['chess_'+k].last.rating);
     if(pk) placeByRating(st['chess_'+pk].last.rating,pk); else if(st) S.placed=1;
     if(rp&&rp.rating){ S.rc=cls; S.prov=typeof rp.rd==='number'&&rp.rd>PROV_RD;
+      const bs=st['chess_'+cls].best; if(bs&&bs.rating) S.best=Object.assign({},S.best,{[cls]:bs.rating});
       let d=rp.date?iso(new Date(rp.date*1000)):today(); const cur=rated().at(-1); if(cur&&cur.d>d) d=cur.d;
       if(!cur||cur.r!==rp.rating){ const old=S.ratings.find(o=>o.d===d)||{}; S.ratings=S.ratings.filter(o=>o.d!==d).concat(Object.assign({},old,{d,[cls]:rp.rating})); } }
     /* every finished standard game counts toward the streak, any time control */

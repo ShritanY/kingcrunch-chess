@@ -30,7 +30,7 @@ Search for these names rather than trusting line numbers.
 
 - `PHASES`, `SCHED`, `tasksFor`: the 4-phase training plan and the daily suggestions.
 - `renderLeak`, `findLeak`, `LEAKS`: the "Your biggest leak" card on Home. It counts mistake kinds across the 10 most recent reviewed games.
-- `renderHome`, `renderCard`, `streak`, `playedOn`: Today screen, player card, streak (days with at least one finished chess.com game).
+- `renderHome`, `renderCard`, `bestOf`, `streak`, `playedOn`: Today screen, player card (its bottom-right corner shows the best rating in the class in use: `S.best` from chess.com stats, else the highest rating the app has seen), streak (days with at least one finished chess.com game).
 - `pull`: syncs from the chess.com public API (stats, archive list, last 2 monthly archives, fetched one at a time). Fills `S.played` (streak), the rating and the review queue (`inbox`). A failed sync waits a minute before `pull(false)` tries again (`lastTry`, `lastErr`); "Check now" (`pull(true)`) always retries.
 - `rc`, `rated`, `pickClass`, `classOf`, `PROV_RD`: which rating the app coaches from. See the rating rules below.
 - `resultFor`, `DRAW_CODES`, `LOSS_CODES`, `isStandard`, `wanted`: which games count and which get reviewed.
