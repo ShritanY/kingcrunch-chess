@@ -1,4 +1,4 @@
-const CACHE = 'chess-coach-v36';
+const CACHE = 'chess-coach-v37';
 const SHELL = [
   './',
   './index.html',
@@ -9,7 +9,9 @@ const SHELL = [
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './fonts/InterTight-400-latin.woff2',
+  './fonts/KodeMono-400-latin.woff2'
 ];
 
 self.addEventListener('install', event => {

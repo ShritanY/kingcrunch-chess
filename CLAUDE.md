@@ -13,6 +13,8 @@ The localStorage keys keep the old `kc-` prefix (`kc-coach-state`, `kc-inbox`, `
 - `chess.js`: chess.js 0.10.3 (move generation, PGN parsing). Exposes a global `Chess`.
 - `sf18.js` + `sf18.wasm`: Stockfish 18 lite (single-threaded), run as Web Workers. `stockfish.js` is Stockfish 10 (asm.js), the fallback for devices without WebAssembly.
 - `manifest.webmanifest`, `icons/`: home-screen app metadata.
+- `fonts/`: Inter Tight and Kode Mono, weight 400, latin subset (woff2), with their SIL OFL license texts. Self-hosted: the app loads nothing from Google. New font files go in `SHELL` in `sw.js`.
+- `LICENSE`: GPL-3.0, because the app ships Stockfish.
 
 ## Shipping a change
 
@@ -32,6 +34,7 @@ Search for these names rather than trusting line numbers.
 - `pull`: syncs from the chess.com public API (stats, archive list, last 2 monthly archives, fetched one at a time). Fills `S.played` (streak), the rating and the review queue (`inbox`). A failed sync waits a minute before `pull(false)` tries again (`lastTry`, `lastErr`); "Check now" (`pull(true)`) always retries.
 - `rc`, `rated`, `pickClass`, `classOf`, `PROV_RD`: which rating the app coaches from. See the rating rules below.
 - `resultFor`, `DRAW_CODES`, `LOSS_CODES`, `isStandard`, `wanted`: which games count and which get reviewed.
+- `placeByRating`, `phaseFor`: the starting phase. See the rating rules below.
 - `toast`, `placeToast`, `hideToast`: toasts. See the toast rule below.
 - `getJSON`: every chess.com request. 15-second time limit, one retry on a network error, retries on 429.
 - `bgReview`: reviews queued games from the last 3 days, newest first, while the app is open.
@@ -51,13 +54,15 @@ Search for these names rather than trusting line numbers.
 - **Ratings come from chess.com stats only.** A PGN's `WhiteElo`/`BlackElo` is the rating *before* that game, so it must not overwrite the stats rating.
 - **The rating is per time class.** `S.ratings` entries are keyed by class (`{d, rapid:1050, blitz:880}`), and `S.rc` names the class in use. Always read ratings through `rated()`, never `x.rapid`. `pickClass` uses rapid if the player has a rapid rating and played rapid in the pulled months (or played nothing); otherwise the class they played most among those with a rating. The card and the Games header name the class.
 - **Provisional ratings.** `S.prov` is set when the stats `rd` is above `PROV_RD` (110, the Lichess line; chess.com doesn't publish its own). Show "provisional" next to the rating wherever it appears.
-- **Time class, not base time.** Rapid means chess.com's `time_class`. When it's missing (pasted games, old saves), `classOf` applies chess.com's rule: base + 40 × increment, under 180s bullet, under 600s blitz. So 5|10 is rapid. Review pulls rapid only by default; "Blitz too" adds blitz. Keep it that way: the owner chose rapid-only.
+- **Time class, not base time.** Rapid means chess.com's `time_class`. When it's missing (pasted games, old saves), `classOf` applies chess.com's rule: base + 40 × increment, under 180s bullet, under 600s blitz. So 5|10 is rapid.
+- **Which games get reviewed (`wanted`).** Rapid always. Players who play rapid get rapid only by default (the owner's choice); "Blitz too" adds blitz. When `pickClass` picks blitz or daily, that class is reviewed too, so every player gets reviews. Bullet is never reviewed; a bullet-only player sees a plain note on Games (`#gNote`).
+- **Starting phase.** `placeByRating` uses the rapid rating, else blitz. Daily ratings run higher than rapid and bullet says little, so players with neither start at phase 1. It runs once per player (`S.placed`).
 - **Standard chess only.** Variant games (`rules` other than `chess`) count nowhere. Result codes follow chess.com's published list; an unknown code is ignored, not counted as a loss.
 - **Toasts never cover a tap target.** On Today, Games and Plan a toast docks in the tab bar's slot (`body.toasting` hides the tab links but keeps the bar's background over the content behind it). Elsewhere `placeToast` puts it in the lowest gap with no button, link, input, `summary`, graph or puzzle board under it, and re-places it on scroll, resize and route change. Elements inside closed `<details>` are skipped through `checkVisibility()`. A new kind of tap target needs adding to `TAPS`.
 - **A sync belongs to the user who started it.** `pull` drops its results if the username changed mid-way, and `buildReview` takes `prog.user` for the same reason.
 - **chess.com's API has no JSONP and no move labels.** Accuracy comes through only for games the player reviewed on chess.com (the `accuracies` field), and is shown as "chess.com accuracy".
 - **chess.com's terms** ask apps built on their API not to copy their board colours, piece designs, move-classification glyphs or feature names such as "Game Review". Keep our own maple and walnut board, our own glyphs, and wording like "game review" in lowercase prose only.
-- **Pieces** are the Cburnett set from Wikimedia Commons (CC BY-SA 3.0). Keep the credit under Plan → Appearance and in README.md.
+- **Credits** live under Plan → About and in README.md: Stockfish (GPL-3.0, linked to its source), the Lichess puzzle database (CC0), the Cburnett pieces from Wikimedia Commons (CC BY-SA 3.0) and the fonts (SIL OFL). Keep them. About also holds the privacy note and the "Send feedback" link to GitHub Issues. Never put an email address in the app.
 
 ## Testing
 
@@ -70,6 +75,6 @@ There are no automated tests in the repo. What has worked:
 
 ## Style
 
-- Fonts: Inter Tight (UI, headings) and Kode Mono (labels, numbers), both weight 400. Accent violet `#B59DFD`, with `--violet-ink` for violet text. Text colours meet WCAG AA, and tap targets are at least 44px.
+- Fonts: Inter Tight (UI, headings) and Kode Mono (labels, numbers), both weight 400, self-hosted from `fonts/`. Accent violet `#B59DFD`, with `--violet-ink` for violet text. Text colours meet WCAG AA, and tap targets are at least 44px.
 - Copy is written as a coach: short, specific, past tense for what happened in a game, plain words ("evaluation", not "eval"). American spelling.
 - Commit as `ShritanY`.

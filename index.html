@@ -14,9 +14,12 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Crunch Chess</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400&family=Kode+Mono:wght@400&display=swap">
+<link rel="preload" href="fonts/InterTight-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/KodeMono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* self-hosted, latin only (SIL OFL 1.1, license files in fonts/) */
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/InterTight-400-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Kode Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/KodeMono-400-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 :root{
   --bg:#F4F1EB; --surface:#FFFFFF; --ink:#151314; --on-ink:#F4F1EB; --field:#FFFFFF; --pill:#E8E4DC; --foot:#66615A; --line:#E4DFD6;
@@ -338,6 +341,7 @@ body{margin:0}
 .inb-x{flex:none;width:46px;align-self:stretch;background:none;border:0;border-left:1px solid var(--line);color:var(--foot);display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
 .inb-x svg{width:14px;height:14px}
 #syncLine{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.about .kv a{color:var(--violet-ink);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;margin-block:-12px}
 </style>
 
 </head>
@@ -526,6 +530,7 @@ body{margin:0}
     <div class="headblock"><h1 id="gHead">Games</h1>
       <div class="seg" id="range"><button type="button" data-r="7">Week</button><button type="button" data-r="31">Month</button><button type="button" data-r="366">Year</button><button type="button" data-r="0">All</button></div></div>
     <div class="statline" id="stats"></div>
+    <p class="did" id="gNote" hidden>You’ve only played bullet lately, and Crunch Chess doesn’t review bullet: the moves come too fast to learn from. Play a 10-minute game and it shows up here to review.</p>
     <p class="mono foot" id="gTop" hidden></p>
     <p class="mono foot" id="syncLine"></p>
     <svg class="spark" id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -582,7 +587,19 @@ body{margin:0}
         <button class="btn sec" type="button" id="acChange">Change username</button>
         <p class="foot">Games and ratings come from chess.com’s public data. Not affiliated with Chess.com.</p>
       </div></details>
-      <details><summary>Appearance</summary><div class="in"><div class="seg" id="themeSeg"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="system">System</button></div><p class="foot">Chess pieces by Cburnett, from Wikimedia Commons, CC BY-SA 3.0.</p></div></details>
+      <details><summary>Appearance</summary><div class="in"><div class="seg" id="themeSeg"><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button><button type="button" data-t="system">System</button></div></div></details>
+      <details><summary>About</summary><div class="in about">
+        <p>No accounts. Everything stays on this phone. Crunch Chess only contacts chess.com, for your public games, and Lichess, for puzzles. Nothing is tracked.</p>
+        <div class="kv left">
+          <span class="mono">Engine</span><span><a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noopener">Stockfish</a>, GPL-3.0</span>
+          <span class="mono">Puzzles</span><span><a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">Lichess puzzle database</a>, CC0</span>
+          <span class="mono">Pieces</span><span>Cburnett, from <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard" target="_blank" rel="noopener">Wikimedia Commons</a>, <span style="white-space:nowrap">CC BY-SA 3.0</span></span>
+          <span class="mono">Fonts</span><span>Inter Tight and Kode Mono, SIL Open Font License</span>
+          <span class="mono">This app</span><span><a href="https://github.com/ShritanY/kingcrunch-chess" target="_blank" rel="noopener">Source code</a>, GPL-3.0</span>
+        </div>
+        <a class="row solo" href="https://github.com/ShritanY/kingcrunch-chess/issues" target="_blank" rel="noopener" style="min-height:52px"><span class="t"><span>Send feedback</span><span class="mono">Opens GitHub Issues</span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
+        <p class="foot">Not affiliated with Chess.com.</p>
+      </div></details>
     </div>
   </section>
 
@@ -722,7 +739,8 @@ function hideToast(){ $('toast').hidden=true; undoFn=null; document.body.classLi
    Elsewhere it goes in the lowest gap with no button, link or board under it, and moves if the page scrolls. */
 const TAPS='button,a,input,textarea,select,summary,.graph,.pzboard';
 function placeToast(){ const t=$('toast'); if(t.hidden) return;
-  const dock=document.body.classList.contains('tabs'); document.body.classList.toggle('toasting',dock); t.classList.toggle('dock',dock);
+  /* dock only if it fits in the tab bar's height; a long message on a narrow phone uses the gap search instead */
+  const nav=document.querySelector('nav.tabbar'), dock=document.body.classList.contains('tabs')&&t.offsetHeight<=nav.offsetHeight-8; document.body.classList.toggle('toasting',dock); t.classList.toggle('dock',dock);
   t.style.top=''; t.style.bottom=''; if(dock) return;
   const vh=innerHeight, th=t.offsetHeight, gap=8, safeTop=parseFloat(getComputedStyle(document.body,'::before').height)||0, floor=vh-gap;
   const tw=t.offsetWidth, left=(innerWidth-tw)/2, right=left+tw;
@@ -763,8 +781,8 @@ function since(){ if(S.since) return S.since; const r=rated(); return r.length?r
 function target(){ const d=D(since()); d.setMonth(d.getMonth()+3*(S.phase-Math.min(S.startPhase||1,S.phase)+1)); return d; }
 /* where a new player starts, from their rapid rating */
 function phaseFor(r){ return r<900?1:r<1300?2:r<1700?3:4; }
-function placeByRating(r){ if(S.placed||!r) return; S.placed=1; const fresh=S.phase===1&&!Object.keys(S.topics).some(k=>S.topics[k])&&!Object.keys(S.gates).some(k=>S.gates[k]); const ph=phaseFor(r);
-  if(fresh&&ph>1){ S.phase=ph; S.startPhase=ph; setTimeout(()=>toast('At '+r+' '+rc()+' you start in phase '+ph+': '+PHASES[ph-1].name.toLowerCase()),900); } }
+function placeByRating(r,k){ if(S.placed||!r) return; S.placed=1; const fresh=S.phase===1&&!Object.keys(S.topics).some(k=>S.topics[k])&&!Object.keys(S.gates).some(k=>S.gates[k]); const ph=phaseFor(r);
+  if(fresh&&ph>1){ S.phase=ph; S.startPhase=ph; setTimeout(()=>toast('At '+r+' '+k+' you start in phase '+ph+': '+PHASES[ph-1].name.toLowerCase()),900); } }
 function nextTopic(){ const P=PHASES[S.phase-1]; const open=P.topics.map((t,k)=>({t,k})).filter(x=>!S.topics[S.phase+'-'+x.k]);
   return {P,pick:open.find(x=>S.focus.includes(x.t[2]))||open[0]}; }
 function fmtD(d){ return MONTHS[d.getMonth()]+' '+d.getDate(); }
@@ -1260,6 +1278,7 @@ function renderGames(){ if(xReady){ renderInbox(); pull(false); }
   const losses=gs.filter(x=>x.g.res!=='W'), cnt={}; losses.forEach(x=>{ const r=x.g.reason; if(REASONS.includes(r)&&r!=='Opponent played well') cnt[r]=(cnt[r]||0)+1; });
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0], tl=$('gTop');
   tl.hidden=!top; if(top) tl.textContent='Most losses come from: '+top[0].toLowerCase()+' ('+top[1]+' of '+losses.length+')';
+  $('gNote').hidden=rc()!=='bullet';
   const gl=$('gameList'); gl.innerHTML=''; $('revdN').textContent=gs.length?gs.length+(gs.length===1?' game':' games'):'';
   if(!gs.length){ gl.innerHTML=`<p class="empty mono">${S.games.length?'No games in this range':'Review your first game to start the log'}</p>`; return; }
   gs.slice(0,gShow).forEach(({g,idx})=>gl.append(gameRow(g,idx)));
@@ -1843,10 +1862,13 @@ const DRAW_CODES=['agreed','repetition','stalemate','insufficient','50move','tim
 const LOSS_CODES=['checkmated','timeout','resigned','lose','abandoned','kingofthehill','threecheck','bughousepartnerlose'];
 function resultFor(code){ return code==='win'?'W':DRAW_CODES.includes(code)?'D':LOSS_CODES.includes(code)?'L':null; }
 const isStandard=g=>!g.rules||g.rules==='chess';
+/* Rapid always. Blitz when the player asks ("Blitz too"), or when blitz or daily is the class they're coached on.
+   Bullet never: moves come too fast to learn from. */
 function wanted(g){
   if(!isStandard(g)) return false;
   const k=g.time_class||classOf(g.time_control);
-  return (S.pull==='all')?(k==='rapid'||k==='blitz'):k==='rapid';
+  if(k==='rapid') return true; if(k==='bullet'||!k) return false;
+  return (k==='blitz'&&S.pull==='all')||((S.rc==='blitz'||S.rc==='daily')&&k===S.rc);
 }
 /* Rapid if they play it (or have played nothing lately), else the class they play most. Only classes with a chess.com rating count. */
 function pickClass(st,counts){
@@ -1884,10 +1906,12 @@ async function pull(force){
     const mine=found.filter(g=>isStandard(g)&&g.white&&g.black&&(g.white.username.toLowerCase()===me||g.black.username.toLowerCase()===me));
     const counts={}; mine.forEach(g=>{ const k=g.time_class||classOf(g.time_control); if(k) counts[k]=(counts[k]||0)+1; });
     const cls=pickClass(st,counts), rp=cls&&st['chess_'+cls].last;
-    if(rp&&rp.rating){ S.rc=cls; S.prov=typeof rp.rd==='number'&&rp.rd>PROV_RD; placeByRating(rp.rating);
+    /* the starting phase comes from rapid, else blitz. Daily ratings run higher and bullet says little, so those start at phase 1. */
+    const pk=['rapid','blitz'].find(k=>st&&st['chess_'+k]&&st['chess_'+k].last&&st['chess_'+k].last.rating);
+    if(pk) placeByRating(st['chess_'+pk].last.rating,pk); else if(st) S.placed=1;
+    if(rp&&rp.rating){ S.rc=cls; S.prov=typeof rp.rd==='number'&&rp.rd>PROV_RD;
       let d=rp.date?iso(new Date(rp.date*1000)):today(); const cur=rated().at(-1); if(cur&&cur.d>d) d=cur.d;
       if(!cur||cur.r!==rp.rating){ const old=S.ratings.find(o=>o.d===d)||{}; S.ratings=S.ratings.filter(o=>o.d!==d).concat(Object.assign({},old,{d,[cls]:rp.rating})); } }
-    else if(st) S.placed=1;
     /* every finished standard game counts toward the streak, any time control */
     const pl={};
     mine.forEach(g=>{ if(!g.end_time) return; const ds=iso(new Date(g.end_time*1000)), you=g.white.username.toLowerCase()===me?g.white:g.black, r=resultFor(you.result);

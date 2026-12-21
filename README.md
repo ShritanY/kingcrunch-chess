@@ -13,3 +13,19 @@ Game reviews run Stockfish 18 (lite, single-threaded build from the `stockfish` 
 ## Chess pieces
 
 The pieces are the "Standard" set from Wikimedia Commons by Cburnett and Rfc1394, taken from the cm-chessboard project, licensed CC BY-SA 3.0: https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard
+
+## Fonts
+
+Inter Tight and Kode Mono (weight 400, latin) are served from the `fonts/` folder, under the SIL Open Font License 1.1. The license texts are next to the font files.
+
+## Puzzles
+
+In-app puzzles come from the Lichess puzzle database, released under CC0: https://database.lichess.org/#puzzles
+
+## Privacy
+
+No accounts. Everything stays in your browser's storage on your phone. The app only contacts chess.com (your public games) and Lichess (puzzles). Nothing is tracked.
+
+## License
+
+Crunch Chess is free software under the GNU General Public License v3.0, the same license as Stockfish, which it ships. See [LICENSE](LICENSE).
