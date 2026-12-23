@@ -254,6 +254,10 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .board .pw .cut{fill:none;stroke:#33322f;stroke-width:2.6;stroke-linecap:round} .board .pb .cut{fill:none;stroke:#cfcdc4;stroke-width:2.6;stroke-linecap:round}
 .board .pw .dot{fill:#33322f;stroke:none} .board .pb .dot{fill:#cfcdc4;stroke:none}
 .board .co{fill:#2e1f12;font:400 2.6px var(--mono)}
+.why{display:flex;flex-direction:column;gap:12px}
+.why .wt{font:400 1.1rem/1.45 var(--head);min-height:4.35em}
+.why .steps2{align-items:center}.why .steps2 button{min-height:44px}.why .wn{flex:1;text-align:center}
+.moment>.chip{grid-column:1/-1;justify-self:start}.moment>.why{grid-column:1/-1}
 .moment .tk{margin-top:6px}
 .opwrap{display:flex;flex-direction:column;gap:18px}
 .opblurb{margin:0;color:var(--foot);line-height:1.45}
@@ -645,6 +649,7 @@ body{margin:0}
     <div class="bar"><button class="back" type="button" data-back="home"><svg aria-hidden="true"><use href="#chev-l"/></svg>Back</button><span class="mono foot" id="pzCount"></span></div>
     <div class="headblock"><h1 id="pzHead"></h1><div class="mono foot" id="pzSub"></div></div>
     <div id="pzBoard" class="pzboard"></div>
+    <div id="pzWhy" class="why" hidden></div>
     <div class="pzmsg mono" id="pzMsg" role="status"></div>
     <div class="steps2 pzbtns"><button type="button" id="pzHint">Hint</button><button type="button" id="pzShow">Show answer</button><button type="button" id="pzNext">Next</button></div>
     <div class="section"><span>Practice a theme</span></div>
@@ -1191,7 +1196,7 @@ let pz=null, pzAngle='mix', pzBusy=false, pzFrom='home', pzLoadN=0, pzLastId='';
 function pzDay(){ if(!S.pz||typeof S.pz!=='object') S.pz={days:{},seen:[]}; if(!S.pz.days) S.pz.days={}; if(!Array.isArray(S.pz.seen)) S.pz.seen=[]; const t=today(); return S.pz.days[t]||(S.pz.days[t]=[0,0]); }
 function pzToday(){ const d=S.pz&&S.pz.days&&S.pz.days[today()]; return d||[0,0]; }
 function pzDiff(){ const r=rated(), v=r.length?r.at(-1).r:0; return v<700?'easiest':v<1100?'easier':v<1600?'normal':'harder'; }
-function ownPuzzles(){ const out=[]; S.games.forEach(g=>(g.moments||[]).forEach(m=>{ if(m.who==='you'&&m.fen&&m.bu&&m.bu!==m.pu) out.push({g,d:g.d,mate:!!m.missedMate,key:(g.key||g.link||g.d+'|'+g.vs)+'#'+m.ply,fen:m.fen,sol:[m.bu],vs:g.vs||'opponent',played:m.move,pu:(m.pu||'').slice(0,4),why:m.why||'',line:m.line||m.best||''}); })); return out; }
+function ownPuzzles(){ const out=[]; S.games.forEach(g=>(g.moments||[]).forEach(m=>{ if(m.who==='you'&&m.fen&&m.bu&&m.bu!==m.pu) out.push({g,m,d:g.d,mate:!!m.missedMate,key:(g.key||g.link||g.d+'|'+g.vs)+'#'+m.ply,fen:m.fen,sol:[m.bu],vs:g.vs||'opponent',played:m.move,pu:(m.pu||'').slice(0,4),why:m.why||'',line:m.line||m.best||''}); })); return out; }
 /* The player's own mistakes come back: 3, 7 and 21 days after each clean solve, tomorrow after a miss.
    S.retry.k: {puzzle key: [clean solves in a row, next date]}. S.retry.d: {date: how many were retried that day}. */
 const RETRY_GAP=[3,7,21], RETRY_DAY=5;
@@ -1252,13 +1257,13 @@ function pzRender(){
   const seg=$('pzSeg'); if(!seg.children.length) PZ_T.forEach(([a,l])=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.a=a; b.textContent=l; b.onclick=()=>{ if(pzAngle===a&&pz&&!pz.done) return; location.hash='puzzle-'+a; }; seg.append(b); });
   if(!deck&&!PZ_T.some(x=>x[0]===pzAngle)&&!seg.querySelector('[data-a="'+pzAngle+'"]')){ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.a=pzAngle; b.textContent=pzTitle(pzAngle); seg.prepend(b); }
   seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===pzAngle));
-  const box=$('pzBoard'), end=!!deck&&!pz; $('pzHint').hidden=$('pzShow').hidden=box.hidden=end; $('pzNext').textContent=end?'Finish':'Next';
+  const box=$('pzBoard'), end=!!deck&&!pz; $('pzHint').hidden=$('pzShow').hidden=box.hidden=end; if(!pz||!pz.done||pz.src!=='mine') $('pzWhy').hidden=true; $('pzNext').textContent=end?'Finish':'Next';
   if(end){ const D0=pzDeck; $('pzHead').textContent=D0.did?'That’s all of them':'Nothing to retry'; $('pzSub').textContent=''; $('pzFoot').innerHTML=''; $('pzNext').classList.add('go');
     pzSay(D0.did?'You found '+D0.ok+' of '+D0.did+' on your own. They come back over the next few weeks, until you stop missing them.':pzAngle==='retry'?(retriedToday()?'You’re done for today. More come back tomorrow or later.':'Review a game, and the mistakes in it show up here.'):'There are no mistakes to fix in this game.'); return; }
   if(!pz){ box.innerHTML='<div class="pzwait"></div>'; $('pzHead').textContent=pzTitle(pzAngle); $('pzSub').textContent=''; $('pzFoot').innerHTML=''; $('pzHint').disabled=$('pzShow').disabled=true; return; }
   const c=pz.c, turn=c.turn()==='w'?'White':'Black';
   $('pzHead').textContent=pz.checking?'Checking your move':pz.done?(pz.shown?'Answer shown':pz.miss?'Solved with help':'Solved'):turn+' to move';
-  $('pzSub').textContent=pz.src==='mine'?'From your game vs '+pz.own.vs+'. Find a better move than '+pz.own.played+'.':pzTitle(pzAngle)+(pz.rating?' · puzzle rating '+pz.rating:'');
+  $('pzSub').textContent=pz.src==='mine'?'From your game vs '+pz.own.vs+'. '+(pz.done?'You played '+pz.own.played+'. Better was '+pz.own.line.split(' ')[0]+'.':'Find a better move than '+pz.own.played+'.'):pzTitle(pzAngle)+(pz.rating?' · puzzle rating '+pz.rating:'');
   let svg=boardSVG(c.fen(),pz.last,null,pz.flip,'var(--tint)');
   const xy=s=>{ const f=s.charCodeAt(0)-97, r=+s[1]-1; return pz.flip?[(7-f)*12.5,r*12.5]:[f*12.5,(7-r)*12.5]; };
   let ov='';
@@ -1268,6 +1273,7 @@ function pzRender(){
     c.moves({square:pz.sel,verbose:true}).forEach(m=>{ const [a,b]=xy(m.to); ov+=m.captured?`<circle cx="${a+6.25}" cy="${b+6.25}" r="5.3" fill="none" stroke="var(--violet)" stroke-width="1.1" opacity=".9"/>`:`<circle cx="${a+6.25}" cy="${b+6.25}" r="1.9" fill="var(--violet)" opacity=".9"/>`; }); }
   box.innerHTML=withCoords(svg,pz.flip).replace('</svg>',ov+'</svg>').replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Puzzle board. Tap a piece, then tap where it goes."');
   $('pzHint').disabled=$('pzShow').disabled=pz.done||pzBusy;
+  if(pz.src==='mine'&&pz.done){ if(!pz.why) pz.why=mountWhy($('pzWhy'),pz.own.g,pz.own.m,pz.flip)?1:2; if(pz.why===1){ $('pzWhy').hidden=false; box.hidden=true; $('pzHint').hidden=$('pzShow').hidden=true; } }
   $('pzNext').classList.toggle('go',pz.done);
   const f=$('pzFoot'); f.innerHTML='';
   if(pz.src==='lichess'){ f.append('Puzzle from '); const a=document.createElement('a'); a.href='https://lichess.org/training/'+pz.id; a.target='_blank'; a.rel='noopener'; a.textContent='lichess.org'; a.style.color='inherit'; f.append(a,', free to use (CC0).'); }
@@ -1307,7 +1313,7 @@ function pzSolved(){ pz.done=true; pzBusy=false; pzDay(); const t=today(), d=S.p
     save(); }
   pzRender();
   const back=pz.back==null?'':pz.back===''?' You’ve solved this one four times, so it’s fixed.':pz.miss?' It comes back tomorrow.':' It comes back '+fmtD(D(pz.back))+'.';
-  pzSay(pz.src==='mine'?(pz.alt?'That works too. The review’s pick was '+glue(pz.own.line.split(' ')[0])+'.':glue((pz.own.why?pz.own.why:'In the game you played '+pz.own.played+'.')+(pz.own.line?' Better was '+pz.own.line+'.':'')))+back:(pz.shown?'Play it through in your head, then try the next one.':pz.miss?'That’s the idea. Try the next one without help.':'Clean solve.'),pz.miss?'':'ok'); }
+  pzSay(pz.src==='mine'?((pz.alt?'Your move works too. These steps show the review’s pick.':'')+(pz.why===2&&pz.own.why?glue(pz.own.why):'')+back).trim():(pz.shown?'Play it through in your head, then try the next one.':pz.miss?'That’s the idea. Try the next one without help.':'Clean solve.'),pz.miss?'':'ok'); }
 function pzPlayOut(){ if(!pz||pz.done) return; pz.miss=true; pz.shown=true; pzBusy=true; pz.sel=null; const mine=pz, c=pz.c;
   const step=()=>{ if(pz!==mine) return; if(pz.i>=pz.sol.length){ pzSolved(); return; } const u=pz.sol[pz.i], r=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}); if(!r){ pzSolved(); return; } pz.last=u.slice(0,4); pz.i++; pzRender(); setTimeout(step,700); };
   pzSay('Here’s the answer.'); step(); }
@@ -1550,9 +1556,11 @@ function renderGame(idx){
     const ev=document.createElement('div'); ev.className='ev'; ev.textContent=swingText(m.evalBefore,m.evalAfter); txt.append(mv,ev);
     if(m.who==='you'&&typeof m.t==='number'){ const tk=document.createElement('div'); tk.className='mono foot tk'; tk.textContent='You spent '+secs(m.t)+', with '+mmss(m.l)+' left.'; txt.append(tk); }
     if(m.why){ const wy=document.createElement('div'); wy.className='ln'; wy.textContent=glue(m.why.replace(/^\S+\s/,'').replace(/: (you|the evaluation) went from .*$/,'.').replace(/^./,ch=>ch.toUpperCase())); txt.append(wy); }
-    if(m.who==='you'&&(m.line||m.best)){ const ln=document.createElement('div'); ln.className='ln'; ln.append('Better was '); const em=document.createElement('em'); em.textContent=glue(m.line||m.best); ln.append(em); txt.append(ln); }
+    if(m.who==='you'&&(m.line||m.best)){ const ln=document.createElement('div'); ln.className='ln'; ln.textContent='Better was '+glue(String(m.line||m.best).split(' ')[0])+'.'; txt.append(ln); }
     if(rtxt){ const tl=document.createElement('div'); tl.className='ln thr'; tl.innerHTML=m.who==='you'?'<i></i>':''; tl.append(glue(m.who==='you'?'Allows '+rtxt:'Your chance: '+rtxt)); txt.append(tl); }
     d.append(txt); body.append(d);
+    if(m.who==='you'&&m.fen&&m.pu&&m.bu){ const w=document.createElement('div'); w.className='why'; w.hidden=true; const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent='Show me why'; b.setAttribute('aria-expanded','false');
+      b.onclick=()=>{ const open=w.hidden; if(open&&!w.firstChild) mountWhy(w,g,m,flip); w.hidden=!open; b.setAttribute('aria-expanded',open); b.textContent=open?'Hide':'Show me why'; }; d.append(b,w); }
   });
   body.hidden=!body.children.length;
   { const raw=String(g.review||''), lines=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean);
@@ -1705,6 +1713,80 @@ function explainMove(r){
   const big=Math.abs(r.beforeU)>=9000||Math.abs(r.afterU)>=9000;
   return {k:'other',why:big?`${tag} turned the game: you went from ${standing(r.beforeU)} to ${standing(r.afterU)}.`:`${tag} cost you about ${((r.beforeU-r.afterU)/100).toFixed(1)} pawns: you went from ${standing(r.beforeU)} to ${standing(r.afterU)}.`,fix:r.pv&&r.pv.length?'Better was '+numbered(r.fenBefore,r.pv.slice(0,3))+'.':(bestTxt?'Better was '+bestTxt+'.':'')};
 }
+/* ---- show it, don't notate it: a mistake as a few board steps with a plain sentence each ---- */
+const cap=t=>t.replace(/^./,c=>c.toUpperCase());
+/* "your knight takes the bishop on d3" */
+function moveWords(mv,mine){ const who=mine?'your ':'their ', own=mine?'the ':'your ';
+  if(/O-O/.test(mv.san)) return (mine?'you castle':'they castle');
+  let t=who+PN[mv.piece]+(mv.captured?' takes '+own+PN[mv.captured]+' on '+mv.to:' goes to '+mv.to);
+  if(mv.promotion) t+=' and becomes a '+PN[mv.promotion];
+  return t+(/#/.test(mv.san)?'. That’s checkmate':/\+/.test(mv.san)?', with check':''); }
+/* the cheapest piece that takes back on sq */
+function takesBack(fen,sq){ const c=new Chess(fen); return c.moves({verbose:true}).filter(m=>m.to===sq&&m.captured).sort((a,b)=>KV[a.piece]-KV[b.piece])[0]||null; }
+/* one plain reason a move is useful on its own, or '' */
+function purpose(mv,after){
+  if(/O-O/.test(mv.san)) return 'Your king is safer there.';
+  const t=targetsFrom(after,mv.to); if(t.length>1) return 'It attacks '+nameTargets(t,false)+' at once.';
+  if(t.length===1&&t[0].p!=='k') return 'Now it attacks the '+PN[t[0].p]+' on '+t[0].sq+'.';
+  if('nb'.includes(mv.piece)&&mv.from[1]===(mv.color==='w'?'1':'8')&&!mv.captured) return 'That brings a new piece into the game.';
+  return ''; }
+function whySteps(g,m){
+  const out=[], c0=new Chess(m.fen), side=c0.turn(), bad=c0.move({from:m.pu.slice(0,2),to:m.pu.slice(2,4),promotion:m.pu[4]||'q'}); if(!bad) return out;
+  const badFen=c0.fen(), c1=new Chess(m.fen), good=uciMove(c1,m.bu); if(!good) return out; const goodFen=c1.fen();
+  const bm=g.bm?g.bm.split(' '):[], ru=m.ru||(typeof m.ply==='number'?bm[m.ply+1]:'')||'';
+  const add=(part,fen,mv,text,a,b,bcol)=>out.push({part,fen,mv:mv?mv.from+mv.to:'',text,a:a||null,b:b||null,bcol});
+  const cr=new Chess(badFen), reply=UCI.test(ru)?uciMove(cr,ru):null, rFen=reply?cr.fen():'';
+  const hit=reply&&reply.captured?captureGain(badFen,ru):null, sq=hit?hit.sq:'', took=bad.captured?captureGain(m.fen,m.pu):null, lost=hit?hit.gain-(took?QV[took.piece]:0):0;
+  const k=m.k||(hit&&lost>=2?'hungLeft':'other'), mate=!!reply&&/#/.test(reply.san), loses=!!hit&&!mate&&lost>=1&&!/^missed|^allowedMate/.test(k), back=loses?takesBack(rFen,sq):null;
+  const you=/O-O/.test(bad.san)?'You castled':bad.captured?'You took the '+PN[bad.captured]+' on '+bad.to+' with your '+PN[bad.piece]:'You moved your '+PN[bad.piece]+' to '+bad.to;
+  const swing=(()=>{ const a=evalOf(m.evalBefore), b=evalOf(m.evalAfter); return a===null||b===null||standing(a)===standing(b)?'':' '+swingText(m.evalBefore,m.evalAfter); })();
+  /* 1. what went wrong */
+  if(k==='missedMate') add('bad',badFen,bad,you+'. You had a forced mate here.');
+  else if(k==='missedCapture'&&good.captured) add('bad',m.fen,null,you+', but their '+PN[good.captured]+' on '+good.to+' was there to take.',m.pu,m.bu,'var(--q-B)');
+  else if(k==='missedFork') add('bad',badFen,bad,you+'. One move could have attacked two things at once.');
+  else if(loses){ let r;
+    if(sq===bad.to) r=' That’s a square where their '+PN[reply.piece]+' can take it.';
+    else { let guard=false; try{ const t=new Chess(flipTurn(m.fen)), x=uciMove(t,ru); guard=!!x&&t.moves({verbose:true}).some(z=>z.to===sq&&z.from===bad.from); }catch(e){}
+      const was=captureGain(flipTurn(m.fen),ru), pc='your '+PN[reply.captured]+' on '+sq;
+      r=guard?' Your '+PN[bad.piece]+' was guarding '+pc+', and now it isn’t.':was&&was.gain>=2?' But '+pc+' was already under attack.':' That left '+pc+' open to capture.'; }
+    add('bad',badFen,bad,you+'.'+r,null,ru);
+    add('bad',rFen,reply,cap(moveWords(reply,false))+'. '+(back&&QV[reply.piece]<QV[reply.captured]?'You can take back, but you lose more than you get.':back?'You can take back, but you still come out behind.':'Nothing of yours can take back.')); }
+  else if(reply){ const t=targetsFrom(rFen,reply.to), fork=k==='allowedFork'&&t.length>1;
+    add('bad',badFen,bad,you+'. '+(mate?'That allowed checkmate.':k==='allowedMate'?'That gave them a forced mate.':fork?'That allowed a double attack.':'Here’s their best answer.'),null,ru);
+    add('bad',rFen,reply,cap(moveWords(reply,false))+'.'+(fork?' It attacks '+nameTargets(t,true)+' at once.':k==='allowedMate'&&!mate?' You can’t stop mate from here.':mate?'':(t.length===1&&t[0].p!=='k'?' Now it attacks your '+PN[t[0].p]+' on '+t[0].sq+'.':'')+swing),fork?reply.to+t[0].sq:null,fork?reply.to+t[1].sq:null); if(fork) out.at(-1).acol='var(--q-u)'; }
+  else add('bad',badFen,bad,you+'.'+swing);
+  /* 2. what works, and what happens to the same threat now */
+  let text=cap(moveWords(good,true))+'.', shown=false;
+  if(loses&&sq){ const name='your '+PN[reply.captured], same=(()=>{ const c=new Chess(goodFen); return uciMove(c,ru)?c:null; })();
+    if(good.from===sq){ if(sq!==bad.to||bad.from!==good.from){ text+=good.captured?' You take first, before they can take yours.':' That gets it out of danger.'; shown=true; } }
+    else if(good.captured&&good.to===reply.from){ text+=' That removes the '+PN[reply.piece]+' that was attacking you.'; shown=true; }
+    else if(sq!==bad.to&&!same){ text+=' Now their '+PN[reply.piece]+' can’t take '+name+'.'; shown=true; }
+    else if(sq!==bad.to&&same){ const cg=captureGain(goodFen,ru), tb=takesBack(same.fen(),sq);
+      if(cg&&tb&&cg.gain<=0){ text+=' '+(tb.from===bad.from?'Your '+PN[bad.piece]+' stays where it is and keeps guarding '+name+'.':'Your '+PN[tb.piece]+' guards '+name+'.');
+        add('good',goodFen,good,text,null,ru); const f=same.fen(), c=new Chess(f), x=c.move({from:tb.from,to:tb.to,promotion:'q'});
+        add('good',f,{from:reply.from,to:sq},'If their '+PN[reply.piece]+' takes '+name+' now…',tb.from+tb.to);
+        add('good',c.fen(),x,'…your '+PN[tb.piece]+' takes back. '+(QV[reply.piece]===QV[reply.captured]?'That’s an even trade.':QV[reply.piece]>QV[reply.captured]?'You come out ahead.':'You don’t lose the piece for nothing.')); return out; } } }
+  if(!shown&&!/^missedMate$/.test(k)){ const same=reply&&!loses?(()=>{ const c=new Chess(goodFen); return uciMove(c,ru)?c:null; })():null, eats=same?takesBack(same.fen(),reply.to):null;
+    if(k==='allowedMate') text+=same?' That stops the mate.':' Now their '+PN[reply?reply.piece:'q']+' can’t get to '+(reply?reply.to:'your king')+', so there’s no mate.';
+    else if(k==='allowedFork'&&reply) text+=!same?' Now their '+PN[reply.piece]+' can’t make that double attack.':eats?' If their '+PN[reply.piece]+' goes to '+reply.to+' now, your '+PN[eats.piece]+' can take it.':targetsFrom(same.fen(),reply.to).length<2?' The double attack doesn’t work any more.':'';
+    else if(loses&&good.from===bad.from&&!good.captured&&!takesBack(goodFen,good.to)&&!/O-O/.test(good.san)) text+=' It’s safe there: nothing can take it.';
+    else if(k==='missedCapture'&&good.captured&&!takesBack(goodFen,good.to)) text+=' Nothing can take back.'; else { const w=purpose(good,goodFen), e=evalOf(m.evalBefore); if(w) text+=' '+w; else if(e!==null) text+=' '+standingNow(e)+' after this.'; } }
+  const ft=/Fork$/.test(k)&&k==='missedFork'?targetsFrom(goodFen,good.to):[];
+  add('good',goodFen,good,text,ft.length>1?good.to+ft[0].sq:null,ft.length>1?good.to+ft[1].sq:null,'var(--q-B)');
+  /* follow the line only where the point comes a move or two later */
+  const n=k==='missedMate'?12:k==='missedFork'||(k==='missedCapture'&&takesBack(goodFen,good.to))?2:0; if(n&&m.line){ const sans=m.line.replace(/\d+(\.|…)/g,' ').split(/\s+/).filter(Boolean).slice(1,1+n), c=new Chess(goodFen);
+    for(const x of sans){ const mv=c.move(x); if(!mv) break; add('good',c.fen(),mv,cap(moveWords(mv,mv.color===side))+'.'); } }
+  return out; }
+function mountWhy(box,g,m,flip){
+  let steps=[]; try{ steps=whySteps(g,m); }catch(e){} box.innerHTML=''; box.hidden=!steps.length; if(!steps.length) return false;
+  const first=steps.findIndex(x=>x.part==='good'); let at=0;
+  box.innerHTML='<div class="seg"><button type="button">What went wrong</button><button type="button">What works</button></div><div class="wb"></div><p class="wt" role="status"></p><div class="steps2"><button type="button" aria-label="Previous step"><svg aria-hidden="true"><use href="#chev-l"/></svg></button><span class="mono foot wn"></span><button type="button" aria-label="Next step"><svg aria-hidden="true"><use href="#chev-r"/></svg></button></div>';
+  const [tb,tg]=box.querySelectorAll('.seg button'), [pv,nx]=box.querySelectorAll('.steps2 button');
+  const show=i=>{ at=Math.max(0,Math.min(steps.length-1,i)); const x=steps[at], good=x.part==='good';
+    box.querySelector('.wb').innerHTML=withCoords(boardSVG(x.fen,x.mv||null,x.a,flip,good?'var(--tint)':'var(--err-tint)',x.acol||null,x.b,x.bcol||null),flip).replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Board after this step"');
+    box.querySelector('.wt').textContent=x.text; box.querySelector('.wn').textContent='Step '+(at+1)+' of '+steps.length;
+    tb.setAttribute('aria-pressed',!good); tg.setAttribute('aria-pressed',good); pv.disabled=!at; nx.disabled=at===steps.length-1; };
+  tb.onclick=()=>show(0); tg.onclick=()=>show(first); pv.onclick=()=>show(at-1); nx.onclick=()=>show(at+1); show(0); return true; }
 const LESSON={
   missedMate:'When their king is exposed, look at every check before anything else.',
   allowedMate:'Before a quiet move, look at every check your opponent has.',

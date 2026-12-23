@@ -42,6 +42,7 @@ Search for these names rather than trusting line numbers.
 - `buildReview` → `analyzeGame` → `recheck`: the engine review. Searches every position across a pool of up to 4 workers (`engine`, `evalFen`), then searches flagged moves again, deeper.
 - `moveClass`: move ratings (Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder, Forced). The cut-offs follow chess.com's published expected-points bands; the rest is our own.
 - `explainMove`, `writeReview`, `LESSON`: turn engine output into plain-English reasons ("left your rook on a6 hanging, and 30.Bxa6 wins it") and the per-game lesson.
+- `whySteps`, `mountWhy`: a mistake shown on the board in a few steps, one plain sentence each (what went wrong, then what works). Used after a retry and by "Show me why" in a review. Every reason is worked out from the position. If it can't find one, it says how the position stands rather than guessing.
 - `renderGame`, `renderReplay`, `boardSVG`: the game review screen, advantage graph, replay board and arrows (green = best move, red = what a mistake allows, violet = the player's chance after an opponent's slip).
 - `OPENINGS`, `renderOpenings`, `opStart`, `opTap`: the opening trainer (Learn and Drill). Lines were checked with Stockfish 16 at depth 16 so the player's side never drops more than 0.45 pawns.
 - `pzLoad`, `pzRender`, `pzTry`: in-app puzzles from the Lichess puzzle API (CC0), or from the player's own missed chances when offline.
@@ -85,5 +86,5 @@ There are no automated tests in the repo. What has worked:
 ## Style
 
 - Fonts: Inter Tight (UI, headings) and Kode Mono (labels, numbers), both weight 400, self-hosted from `fonts/`. Accent violet `#B59DFD`, with `--violet-ink` for violet text. Text colours meet WCAG AA, and tap targets are at least 44px.
-- Copy is written as a coach: short, specific, past tense for what happened in a game, plain words ("evaluation", not "eval"). American spelling.
+- Copy is written as a coach: short, specific, past tense for what happened in a game, plain words ("evaluation", not "eval"). Never explain a mistake with a line of notation: say what the pieces do, and show it on the board. American spelling.
 - Commit as `ShritanY`.
