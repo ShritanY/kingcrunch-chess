@@ -10,6 +10,16 @@
 <meta name="theme-color" content="#F4F1EB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#110F10" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Your chess.com games, reviewed and explained in plain words.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Crunch Chess">
+<meta property="og:title" content="Crunch Chess">
+<meta property="og:description" content="Your chess.com games, reviewed and explained in plain words.">
+<meta property="og:url" content="https://shritany.github.io/kingcrunch-chess/">
+<meta property="og:image" content="https://shritany.github.io/kingcrunch-chess/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Crunch Chess: a chess board with the move that was missed, and the reason in plain words">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -243,6 +253,8 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .board .pb{fill:#3a3936;stroke:#161514;stroke-width:2.3;stroke-linejoin:round}
 .board .pw .cut{fill:none;stroke:#33322f;stroke-width:2.6;stroke-linecap:round} .board .pb .cut{fill:none;stroke:#cfcdc4;stroke-width:2.6;stroke-linecap:round}
 .board .pw .dot{fill:#33322f;stroke:none} .board .pb .dot{fill:#cfcdc4;stroke:none}
+.board .co{fill:#2e1f12;font:400 2.6px var(--mono)}
+.moment .tk{margin-top:6px}
 .opwrap{display:flex;flex-direction:column;gap:18px}
 .opblurb{margin:0;color:var(--foot);line-height:1.45}
 #opLines .chip[aria-pressed=true]{background:var(--ink);color:var(--on-ink)}
@@ -527,6 +539,7 @@ body{margin:0}
     <div class="bar"><button class="back" type="button" data-back="games"><svg aria-hidden="true"><use href="#chev-l"/></svg>Games</button><span class="mono foot" id="gdAcc"></span></div>
     <div class="headblock"><h1 id="gdHead"></h1><div class="mono foot" id="gdSub"></div></div>
     <div class="verdict" id="gdVerdict"><p id="gdSum"></p><p class="lesson" id="gdLesson"></p></div>
+    <a class="row solo" id="gdRetry" hidden style="min-height:52px"><span class="t"><span>Try these moves again</span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
     <div class="replay" id="gdReplay" hidden></div><div class="rows" id="gdBody"></div><div class="review" id="gdReview"></div><a class="row solo" id="gdCC" hidden target="_blank" rel="noopener" style="min-height:52px"><span class="t"><span>Open this game on chess.com</span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a><a class="row solo" id="gdOpen" hidden style="min-height:52px"><span class="t"><span></span><span class="mono"></span></span><svg class="chev foot" aria-hidden="true"><use href="#chev-r"/></svg></a>
     <div class="thumb"><button class="btn" type="button" id="gdDone">Back to games</button><button class="quiet" type="button" id="gdDel">Remove game</button></div>
   </section>
@@ -537,6 +550,7 @@ body{margin:0}
       <div class="seg" id="range"><button type="button" data-r="7">Week</button><button type="button" data-r="31">Month</button><button type="button" data-r="366">Year</button><button type="button" data-r="0">All</button></div></div>
     <div class="statline" id="stats"></div>
     <p class="did" id="gNote" hidden>You’ve only played bullet lately, and Crunch Chess doesn’t review bullet: the moves come too fast to learn from. Play a 10-minute game and it shows up here to review.</p>
+    <p class="did" id="gTrend" hidden></p>
     <p class="mono foot" id="gTop" hidden></p>
     <p class="mono foot" id="syncLine"></p>
     <svg class="spark" id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -783,6 +797,8 @@ function wld(p){ const o=[]; if(p[0]) o.push(p[0]+(p[0]===1?' win':' wins')); if
 const CLASS_NAME={rapid:'Rapid',blitz:'Blitz',daily:'Daily',bullet:'Bullet'};
 function rc(){ return S.rc||'rapid'; }
 function rated(){ const k=rc(); return S.ratings.filter(x=>x[k]).map(x=>({d:x.d,r:x[k]})).sort((a,b)=>a.d<b.d?-1:1); }
+/* for the graph only: the rating chess.com lists with each game (S.hist, {class: {date: rating}}), with the stats rating on top */
+function ratedHist(){ const m=Object.assign({},(S.hist||{})[rc()]); rated().forEach(x=>{ m[x.d]=x.r; }); return Object.keys(m).sort().map(d=>({d,r:m[d]})); }
 function since(){ if(S.since) return S.since; const r=rated(); return r.length?r[0].d:today(); }
 function target(){ const d=D(since()); d.setMonth(d.getMonth()+3*(S.phase-Math.min(S.startPhase||1,S.phase)+1)); return d; }
 /* where a new player starts, from their rapid rating */
@@ -805,7 +821,9 @@ function row(lead,title,sub,state,onTap,trail){
 }
 function taskArea(kind){ const k=KIND[kind]||KIND.rest; if(k.area==='study'){ const {pick}=nextTopic(); return pick?pick.t[2]:'none'; } return k.area; }
 function taskLinks(kind){ if(kind==='study'){ const {pick}=nextTopic(); return pick?pick.t[3]:[['Plan','#plan']]; } return (KIND[kind]||KIND.rest).links; }
-function gateStats(){ const rg=S.games.filter(g=>typeof g.bl==='number'&&(g.cls||classOf(g.tc))==='rapid').sort((x,y)=>x.d<y.d?-1:1).slice(-10);
+/* phase goals count the class this player is coached on. Bullet is never reviewed, so bullet players work toward rapid. */
+const gateClass=()=>rc()==='bullet'?'rapid':rc();
+function gateStats(){ const rg=S.games.filter(g=>typeof g.bl==='number'&&(g.cls||classOf(g.tc))===gateClass()).sort((x,y)=>x.d<y.d?-1:1).slice(-10);
   return {rg,avg:rg.length?rg.reduce((a,g)=>a+g.bl,0)/rg.length:null}; }
 function goalText(){ return 'Phase '+S.phase+' target '+fmtD(target()); }
 
@@ -849,7 +867,7 @@ function findLeak(){
   const recent=S.games.map((g,idx)=>({g,idx})).filter(x=>x.g.moments||x.g.reason).sort((a,b)=>a.g.d<b.g.d?1:-1).slice(0,10);
   if(!recent.length) return null; const tally={};
   recent.forEach(({g,idx})=>{ const seen={};
-    (g.moments||[]).filter(m=>m.who==='you').forEach(m=>{ const L=leakOf(m); if(!L) return; const t=tally[L]||(tally[L]={games:0,times:0,ex:null,sub:{}}); t.times++; if(m.k) t.sub[m.k]=(t.sub[m.k]||0)+1; if(!seen[L]){ seen[L]=1; t.games++; } if(!t.ex&&m.fen&&m.pu) t.ex={g,idx,m}; });
+    (g.moments||[]).filter(m=>m.who==='you').forEach(m=>{ const L=leakOf(m); if(!L) return; const t=tally[L]||(tally[L]={games:0,times:0,timed:0,rush:0,ex:null,sub:{}}); t.times++; if(typeof m.t==='number') t.timed++; if(rushed(g,m)) t.rush++; if(m.k) t.sub[m.k]=(t.sub[m.k]||0)+1; if(!seen[L]){ seen[L]=1; t.games++; } if(!t.ex&&m.fen&&m.pu) t.ex={g,idx,m}; });
     if(g.reason==='Time trouble'){ const t=tally.time||(tally.time={games:0,times:0,ex:null,sub:{}}); t.games++; t.times++; if(!t.ex) t.ex={g,idx,m:null}; } });
   const top=Object.entries(tally).sort((a,b)=>b[1].games-a[1].games||b[1].times-a[1].times)[0];
   if(!top||top[1].games<1) return null; return {key:top[0],n:recent.length,...top[1]}; }
@@ -858,7 +876,7 @@ function renderLeak(){
   const C=LEAKS[L.key]; let theme=C.theme, pzName=C.pz;
   if(L.key==='shots'){ const s=L.sub; if((s.missedMate||0)>=(s.missedFork||0)&&(s.missedMate||0)>=(s.missedCapture||0)&&s.missedMate){ theme='mateIn2'; pzName='Mate in 2'; } else if((s.missedCapture||0)>(s.missedFork||0)){ theme='hangingPiece'; pzName='Loose pieces'; } }
   $('leakTag').textContent='Your biggest leak';
-  $('leakHead').textContent=C.head+'.'; $('leakDo').textContent=(L.n>1?'It cost you in '+(L.games===L.n?'all '+L.n:L.games+' of your last '+L.n)+' reviewed games. ':'')+C.act;
+  $('leakHead').textContent=C.head+'.'; $('leakDo').textContent=(L.n>1?'It cost you in '+(L.games===L.n?'all '+L.n:L.games+' of your last '+L.n)+' reviewed games. ':'')+(L.timed>2&&L.rush*2>=L.timed?'You rushed '+(L.rush===L.timed?'every one':L.rush+' of '+L.timed)+', in 5 seconds or less. ':'')+C.act;
   const ex=L.ex, bx=$('leakBoard'); bx.innerHTML='';
   if(ex&&ex.m&&ex.m.fen){ bx.innerHTML=boardSVG(ex.m.fen,ex.m.pu,ex.m.bu,ex.g.side==='b'); a.setAttribute('aria-label',C.head+'. Opens an example: '+ex.m.move+' against '+(ex.g.vs||'your opponent')); }
   a.style.gridTemplateColumns=bx.innerHTML?'':'1fr';
@@ -888,7 +906,8 @@ function renderHome(){
   });
   gamesOn(t).reverse().forEach(({g,idx})=>box.append(trailRow(lens,R3[g.res]+' vs '+(g.vs||'opponent'),'Reviewed'+(g.acc?' · accuracy '+g.acc:''),'→',()=>{ gdFrom='home'; location.hash='game-'+idx; })));
   const sug=$('sugRows'); sug.innerHTML=''; const pr=practice(t);
-  $('sugBlock').hidden=!pr.length;
+  const rl=retryLeft(), rd=retriedToday(); $('sugBlock').hidden=!pr.length&&!rl&&!rd;
+  if(rl||rd) sug.append(trailRow(icon('tac',false,'k-lens'),'Retry your mistakes',rl?rl+(rl===1?' position':' positions')+' from your own games':'Done today',rl?'→':'✓',()=>{ location.hash='puzzle-retry'; }));
   pr.forEach(({x:[title,sub,kind],i})=>{ const pk=nextTopic().pick; const pzN=pzToday()[0], isPz=kind==='puzzles'; sug.append(trailRow(taskIcon(kind),kind==='study'&&pk?'Study: '+pk.t[1].toLowerCase():title,m[i]?'Done today':isPz?(pzN?pzN+' of '+PZ_GOAL+' solved today':PZ_GOAL+' puzzles, right here'):sub,m[i]?'✓':'→',()=>{ if(isPz){ location.hash='puzzle'; return; } if(kind==='openings'){ location.hash='open'; return; } sessI=i; sessPinned=true; location.hash='session'; })); });
   const th=$('homeThumb'); th.classList.remove('stack');
   th.innerHTML='<a class="btn sec" href="#review">Review</a>'+(pr.length?'<a class="btn go" href="#session">'+(practiceDone(t)?'Practice more':'Start practice')+'</a>':'<a class="btn go" href="https://www.chess.com/play/online" target="_blank" rel="noopener">Play</a>');
@@ -981,7 +1000,7 @@ function renderPlan(){
   $('cdNum').textContent=days; $('cdLbl').textContent= raw<0 ? (days===1?'day':'days')+' past your phase '+P.n+' target of '+fmtD(t)+'. The gate matters more than the date.' : (days===1?'day':'days')+' left in phase '+P.n+(S.phase<4?'':', the last one')+'. Target: '+fmtD(t)+'.';
   lanes($('cdLanes'),P.topics.length,done);
   const {rg,avg}=gateStats(), r=rated(), kv=$('gateKv'), lines=[['Topics studied',done+' of '+P.topics.length]];
-  if(P.gate.blunders){ lines.push(['Rapid games reviewed',Math.min(rg.length,P.gate.games)+' of '+P.gate.games]); lines.push(['Blunders per game',avg===null?'no games yet':avg.toFixed(1)+', aim under '+P.gate.blunders]); }
+  if(P.gate.blunders){ lines.push([CLASS_NAME[gateClass()]+' games reviewed',Math.min(rg.length,P.gate.games)+' of '+P.gate.games]); lines.push(['Blunders per game',avg===null?'no games yet':avg.toFixed(1)+', aim under '+P.gate.blunders]); }
   if(P.gate.rating){ const d=r.length>1?r.at(-1).r-r[0].r:0; lines.push(['Rating gain',(d>=0?'+':'')+d+' of +'+P.gate.rating]); }
   kv.innerHTML=''; lines.forEach(([a,b])=>{ const x=document.createElement('span'); x.textContent=a; const y=document.createElement('span'); y.className='mono'; y.textContent=b; kv.append(x,y); });
   const tb=$('tiles'); tb.innerHTML='';
@@ -1006,7 +1025,7 @@ function renderPlan(){
     if(links.length&&!S.topics[key]){ const c=document.createElement('div'); c.className='chips'; chipLinks(c,links); wrap.append(c); }
     tl.append(wrap);
   });
-  $('gateText').textContent=P.gate.text;
+  $('gateText').textContent=P.gate.text.replace(/rapid/,gateClass()).replace(/^Rapid/,CLASS_NAME[gateClass()]);
   const gb=$('gateBtn'); gb.textContent=S.gates[P.n]?'Undo':(P.n<4?'Start phase '+(P.n+1):'Finish the program');
   gb.onclick=()=>{ const was=S.gates[P.n]; S.gates[P.n]=!was; if(!was&&P.n<4){ S.phase=P.n+1; viewPhase=S.phase; } save(); renderPlan(); toast(was?'Gate reopened':(P.n<4?'Phase '+(P.n+1)+' begins':'Program complete')); };
   const pb=$('phaseBack'); pb.hidden=S.phase<2; pb.textContent='Go back to phase '+(S.phase-1);
@@ -1121,7 +1140,7 @@ function opDraw(){
   if(op.bad){ const [x,y]=xy(op.bad); ov+=`<rect x="${x}" y="${y}" width="12.5" height="12.5" fill="var(--bd-err)"/>`; }
   if(drill&&op.sel){ const c=new Chess(op.fens[k]); const [x,y]=xy(op.sel); ov+=`<rect x="${x+.6}" y="${y+.6}" width="11.3" height="11.3" fill="none" stroke="var(--violet)" stroke-width="1.4" rx="1.5"/>`;
     c.moves({square:op.sel,verbose:true}).forEach(m=>{ const [a,b]=xy(m.to); ov+=m.captured?`<circle cx="${a+6.25}" cy="${b+6.25}" r="5.3" fill="none" stroke="var(--violet)" stroke-width="1.1" opacity=".9"/>`:`<circle cx="${a+6.25}" cy="${b+6.25}" r="1.9" fill="var(--violet)" opacity=".9"/>`; }); }
-  $('opBoard').innerHTML=svg.replace('</svg>',ov+'</svg>').replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Opening board"');
+  $('opBoard').innerHTML=withCoords(svg,flip).replace('</svg>',ov+'</svg>').replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Opening board"');
   /* the move just played, and why */
   const mv=$('opMove'), why=$('opWhy'), nx=$('opNext');
   if(k===0){ mv.textContent='Start'; why.textContent=drill?(opMine(0)?'Your move. Play the first move of the line.':'Watch White’s first move.'):'Tap → to step through the line.'; }
@@ -1172,15 +1191,43 @@ let pz=null, pzAngle='mix', pzBusy=false, pzFrom='home', pzLoadN=0, pzLastId='';
 function pzDay(){ if(!S.pz||typeof S.pz!=='object') S.pz={days:{},seen:[]}; if(!S.pz.days) S.pz.days={}; if(!Array.isArray(S.pz.seen)) S.pz.seen=[]; const t=today(); return S.pz.days[t]||(S.pz.days[t]=[0,0]); }
 function pzToday(){ const d=S.pz&&S.pz.days&&S.pz.days[today()]; return d||[0,0]; }
 function pzDiff(){ const r=rated(), v=r.length?r.at(-1).r:0; return v<700?'easiest':v<1100?'easier':v<1600?'normal':'harder'; }
-function ownPuzzles(){ const out=[]; S.games.forEach(g=>(g.moments||[]).forEach(m=>{ if(m.who==='you'&&m.fen&&m.bu&&m.bu!==m.pu) out.push({key:(g.key||g.link||g.d+'|'+g.vs)+'#'+m.ply,fen:m.fen,sol:[m.bu],vs:g.vs||'opponent',played:m.move,pu:(m.pu||'').slice(0,4),why:m.why||'',line:m.line||m.best||''}); })); return out; }
-function pzTitle(a){ const t=PZ_T.find(x=>x[0]===a); return t?t[1]:a.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()); }
+function ownPuzzles(){ const out=[]; S.games.forEach(g=>(g.moments||[]).forEach(m=>{ if(m.who==='you'&&m.fen&&m.bu&&m.bu!==m.pu) out.push({g,d:g.d,mate:!!m.missedMate,key:(g.key||g.link||g.d+'|'+g.vs)+'#'+m.ply,fen:m.fen,sol:[m.bu],vs:g.vs||'opponent',played:m.move,pu:(m.pu||'').slice(0,4),why:m.why||'',line:m.line||m.best||''}); })); return out; }
+/* The player's own mistakes come back: 3, 7 and 21 days after each clean solve, tomorrow after a miss.
+   S.retry.k: {puzzle key: [clean solves in a row, next date]}. S.retry.d: {date: how many were retried that day}. */
+const RETRY_GAP=[3,7,21], RETRY_DAY=5;
+const addDays=(ds,n)=>{ const d=D(ds); d.setDate(d.getDate()+n); return iso(d); };
+function retryBox(){ if(!S.retry||typeof S.retry!=='object') S.retry={}; if(!S.retry.k) S.retry.k={}; if(!S.retry.d) S.retry.d={}; return S.retry; }
+function retryList(){ const t=today(), k=retryBox().k, all=ownPuzzles();
+  const back=all.filter(p=>k[p.key]&&k[p.key][1]&&k[p.key][1]<=t).sort((a,b)=>k[a.key][1]<k[b.key][1]?-1:1);
+  return back.concat(all.filter(p=>!k[p.key]).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0)); }
+function retriedToday(){ return retryBox().d[today()]||0; }
+function retryLeft(){ return Math.max(0,Math.min(RETRY_DAY-retriedToday(),retryList().length)); }
+/* the date it comes back, '' once it's fixed, or null when this was extra practice on one that isn't due */
+function retryMark(key,clean){ const b=retryBox(), t=today(), r=b.k[key], due=!r||(r[1]&&r[1]<=t);
+  if(due){ b.d[t]=(b.d[t]||0)+1; const ds=Object.keys(b.d).sort(); if(ds.length>60) ds.slice(0,ds.length-60).forEach(x=>delete b.d[x]); }
+  if(!clean) b.k[key]=[0,addDays(t,1)];
+  else if(!due) return null;
+  else { const n=r?r[0]:0; b.k[key]=n<RETRY_GAP.length?[n+1,addDays(t,RETRY_GAP[n])]:[n+1,'']; }
+  const ks=Object.keys(b.k); if(ks.length>1500){ const live=new Set(ownPuzzles().map(p=>p.key)); ks.forEach(x=>{ if(!live.has(x)) delete b.k[x]; }); }
+  return b.k[key][1]; }
+/* a set list to work through: today's retries, or the mistakes from one game */
+let pzDeck=null;
+const isDeck=a=>a==='retry'||/^game-\d+$/.test(a);
+function gamePuzzles(g){ return ownPuzzles().filter(p=>p.g===g); }
+function deckOf(a){ return {a,n:0,ok:0,did:0,list:a==='retry'?retryList().slice(0,retryLeft()):gamePuzzles(S.games[+a.slice(5)])}; }
+function pzTitle(a){ if(a==='retry') return 'Your mistakes'; if(isDeck(a)) return 'This game'; const t=PZ_T.find(x=>x[0]===a); return t?t[1]:a.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()); }
 function pzSay(t,cls){ const m=$('pzMsg'); m.textContent=t||''; m.className='pzmsg mono'+(cls?' '+cls:''); }
-function pzSetOwn(note){ const all=ownPuzzles(); if(!all.length) return false; pzDay();
-  const fresh=all.filter(p=>!S.pz.seen.includes(p.key)), pick=(fresh.length?fresh:all)[Math.floor(Math.random()*(fresh.length?fresh.length:all.length))];
+function pzSetOwn(note,given){ let pick=given; pzDay();
+  if(!pick){ const all=ownPuzzles(), due=retryList(); let from=due.length?due:all; if(from.length>1) from=from.filter(p=>p.key!==pzLastId); pick=from[Math.floor(Math.random()*from.length)]; }
+  if(!pick) return false; pzLastId=pick.key; engine().catch(()=>{}); /* warm the engine up: it judges moves that differ from the review's pick */
   const c=new Chess(); if(!c.load(pick.fen)) return false;
   pz={src:'mine',c,sol:pick.sol,i:0,flip:c.turn()==='b',sel:null,last:null,miss:false,done:false,key:pick.key,own:pick,note:note||''}; return true; }
 async function pzLoad(){
-  const n=++pzLoadN; pz=null; pzBusy=true; pzRender(); pzSay('Finding a puzzle…');
+  const n=++pzLoadN; pz=null;
+  if(isDeck(pzAngle)){ pzBusy=false; if(!pzDeck||pzDeck.a!==pzAngle) pzDeck=deckOf(pzAngle);
+    while(pzDeck.n<pzDeck.list.length){ if(pzSetOwn('',pzDeck.list[pzDeck.n++])) break; }
+    pzRender(); if(pz) pzSay(''); return; }
+  pzBusy=true; pzRender(); pzSay('Finding a puzzle…');
   if(pzAngle==='mine'){ pzBusy=false; const got=pzSetOwn(); pzRender(); pzSay(got?'':'No puzzles from your games yet. Review a game and your missed chances show up here.'); return; }
   let ok=false;
   for(let tries=0;tries<2&&!ok;tries++){
@@ -1201,14 +1248,16 @@ async function pzLoad(){
   pzRender(); pzSay(pz.note||'');
 }
 function pzRender(){
-  const t=pzToday(); $('pzCount').textContent=t[0]?t[0]+' solved today':'';
+  const t=pzToday(), deck=isDeck(pzAngle)&&pzDeck; $('pzCount').textContent=deck&&pz?pzDeck.n+' of '+pzDeck.list.length:t[0]?t[0]+' solved today':'';
   const seg=$('pzSeg'); if(!seg.children.length) PZ_T.forEach(([a,l])=>{ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.a=a; b.textContent=l; b.onclick=()=>{ if(pzAngle===a&&pz&&!pz.done) return; location.hash='puzzle-'+a; }; seg.append(b); });
-  if(!PZ_T.some(x=>x[0]===pzAngle)&&!seg.querySelector('[data-a="'+pzAngle+'"]')){ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.a=pzAngle; b.textContent=pzTitle(pzAngle); seg.prepend(b); }
+  if(!deck&&!PZ_T.some(x=>x[0]===pzAngle)&&!seg.querySelector('[data-a="'+pzAngle+'"]')){ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.dataset.a=pzAngle; b.textContent=pzTitle(pzAngle); seg.prepend(b); }
   seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===pzAngle));
-  const box=$('pzBoard');
+  const box=$('pzBoard'), end=!!deck&&!pz; $('pzHint').hidden=$('pzShow').hidden=box.hidden=end; $('pzNext').textContent=end?'Finish':'Next';
+  if(end){ const D0=pzDeck; $('pzHead').textContent=D0.did?'That’s all of them':'Nothing to retry'; $('pzSub').textContent=''; $('pzFoot').innerHTML=''; $('pzNext').classList.add('go');
+    pzSay(D0.did?'You found '+D0.ok+' of '+D0.did+' on your own. They come back over the next few weeks, until you stop missing them.':pzAngle==='retry'?(retriedToday()?'You’re done for today. More come back tomorrow or later.':'Review a game, and the mistakes in it show up here.'):'There are no mistakes to fix in this game.'); return; }
   if(!pz){ box.innerHTML='<div class="pzwait"></div>'; $('pzHead').textContent=pzTitle(pzAngle); $('pzSub').textContent=''; $('pzFoot').innerHTML=''; $('pzHint').disabled=$('pzShow').disabled=true; return; }
   const c=pz.c, turn=c.turn()==='w'?'White':'Black';
-  $('pzHead').textContent=pz.done?(pz.shown?'Answer shown':pz.miss?'Solved with help':'Solved'):turn+' to move';
+  $('pzHead').textContent=pz.checking?'Checking your move':pz.done?(pz.shown?'Answer shown':pz.miss?'Solved with help':'Solved'):turn+' to move';
   $('pzSub').textContent=pz.src==='mine'?'From your game vs '+pz.own.vs+'. Find a better move than '+pz.own.played+'.':pzTitle(pzAngle)+(pz.rating?' · puzzle rating '+pz.rating:'');
   let svg=boardSVG(c.fen(),pz.last,null,pz.flip,'var(--tint)');
   const xy=s=>{ const f=s.charCodeAt(0)-97, r=+s[1]-1; return pz.flip?[(7-f)*12.5,r*12.5]:[f*12.5,(7-r)*12.5]; };
@@ -1217,7 +1266,7 @@ function pzRender(){
   if(pz.hint){ const [x,y]=xy(pz.hint); ov+=`<rect x="${x+.6}" y="${y+.6}" width="11.3" height="11.3" fill="none" stroke="var(--q-B)" stroke-width="1.2" rx="1.5"/>`; }
   if(pz.sel){ const [x,y]=xy(pz.sel); ov+=`<rect x="${x+.6}" y="${y+.6}" width="11.3" height="11.3" fill="none" stroke="var(--violet)" stroke-width="1.4" rx="1.5"/>`;
     c.moves({square:pz.sel,verbose:true}).forEach(m=>{ const [a,b]=xy(m.to); ov+=m.captured?`<circle cx="${a+6.25}" cy="${b+6.25}" r="5.3" fill="none" stroke="var(--violet)" stroke-width="1.1" opacity=".9"/>`:`<circle cx="${a+6.25}" cy="${b+6.25}" r="1.9" fill="var(--violet)" opacity=".9"/>`; }); }
-  box.innerHTML=svg.replace('</svg>',ov+'</svg>').replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Puzzle board. Tap a piece, then tap where it goes."');
+  box.innerHTML=withCoords(svg,pz.flip).replace('</svg>',ov+'</svg>').replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Puzzle board. Tap a piece, then tap where it goes."');
   $('pzHint').disabled=$('pzShow').disabled=pz.done||pzBusy;
   $('pzNext').classList.toggle('go',pz.done);
   const f=$('pzFoot'); f.innerHTML='';
@@ -1231,29 +1280,47 @@ function pzSquare(e){ if(!pz||pz.done||pzBusy) return; const svg=$('pzBoard').qu
 function pzTry(from,to){ const c=pz.c, exp=pz.sol[pz.i], promo=exp.slice(0,4)===from+to&&exp[4]?exp[4]:'q';
   const mv=c.move({from,to,promotion:promo}); if(!mv) return; pz.sel=null; pz.hint=null;
   const good=(mv.from+mv.to+(mv.promotion||''))===exp||(mv.from+mv.to)===exp||c.in_checkmate();
-  if(!good){ c.undo(); pz.miss=true; pz.bad=to; pzSay(pz.src==='mine'&&(from+to)===pz.own.pu?'That’s what you played in the game. Look for something stronger.':'Not that one. Look again.','err'); pzRender(); setTimeout(()=>{ if(pz){ pz.bad=null; pzRender(); } },650); return; }
+  if(!good){ const same=pz.src==='mine'&&(from+to)===pz.own.pu;
+    if(pz.src==='mine'&&!same){ pzJudge(from,to); return; }
+    c.undo(); pzWrong(to,same?'That’s what you played in the game. Look for something stronger.':''); return; }
   pz.last=from+to; pz.i++;
   if(pz.i>=pz.sol.length||c.in_checkmate()){ pzSolved(); return; }
   pzSay('Right. Keep going.'); pzBusy=true; pzRender(); const mine=pz;
   setTimeout(()=>{ if(pz!==mine) return; const u=pz.sol[pz.i], r=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}); pzBusy=false; if(!r){ pzSolved(); return; } pz.last=u.slice(0,4); pz.i++; if(pz.i>=pz.sol.length) pzSolved(); else pzRender(); },480);
 }
+function pzWrong(to,t){ pz.miss=true; pz.bad=to; pzSay(t||'Not that one. Look again.','err'); pzRender(); setTimeout(()=>{ if(pz){ pz.bad=null; pzRender(); } },650); }
+/* The review stores one best move, but a position can have several good ones. The move is on the board: the engine compares it with its own best. */
+async function pzJudge(from,to){ const mine=pz, c=pz.c, after=c.fen(), over=c.game_over(); c.undo(); const before=c.fen(); c.move({from,to,promotion:'q'});
+  const was=pz.last; pzBusy=true; pz.checking=true; pz.last=from+to; pzRender(); pzSay('The review liked another move. Checking yours…');
+  let ok=null, tm;
+  try{ await Promise.race([(async()=>{ await engine(); const [a,b]=await Promise.all([evalFen(before,false,true),over?null:evalFen(after,false,true)]);
+      const drop=winPct(scoreCp(a))-(over?50:100-winPct(scoreCp(b))); ok=drop<5&&(!mine.own.mate||(!!b&&b.mate!==null&&b.mate<0)); })(),
+    new Promise((_,rej)=>{ tm=setTimeout(()=>rej(new Error('slow')),20000); })]); }catch(e){}
+  clearTimeout(tm); if(pz!==mine) return; pzBusy=false; pz.checking=false;
+  if(ok){ pz.alt=true; pzSolved(); return; }
+  c.undo(); pz.last=was; if(ok===null){ pzRender(); pzSay('Couldn’t check that move on this device. Look for the review’s pick, or tap Show answer.'); return; }
+  pzWrong(to,mine.own.mate?'That doesn’t force mate. Look again.':''); }
 function pzSolved(){ pz.done=true; pzBusy=false; pzDay(); const t=today(), d=S.pz.days[t];
-  if(!pz.counted){ pz.counted=true; if(!pz.shown) d[0]++; if(!pz.miss) d[1]++; S.pz.seen.push(pz.key); if(S.pz.seen.length>300) S.pz.seen=S.pz.seen.slice(-300);
+  if(!pz.counted){ pz.counted=true; if(pz.src==='mine') pz.back=retryMark(pz.key,!pz.miss); if(pzDeck&&isDeck(pzAngle)){ pzDeck.did++; if(!pz.miss) pzDeck.ok++; } if(!pz.shown) d[0]++; if(!pz.miss) d[1]++; S.pz.seen.push(pz.key); if(S.pz.seen.length>300) S.pz.seen=S.pz.seen.slice(-300);
     const ks=Object.keys(S.pz.days).sort(); if(ks.length>120) ks.slice(0,ks.length-120).forEach(k=>delete S.pz.days[k]);
     if(d[0]>=PZ_GOAL){ const tl=tasksFor(t), md=S.days[t]||{}, pi=tl.findIndex((x,i)=>x[2]==='puzzles'&&!md[i]); if(pi>=0){ toggleTask(t,pi,tl.length,true); toast(PZ_GOAL+' puzzles done today'); } }
     save(); }
   pzRender();
-  pzSay(pz.src==='mine'?(pz.own.why?pz.own.why:'In the game you played '+pz.own.played+'.')+(pz.own.line?' Better was '+pz.own.line+'.':''):(pz.shown?'Play it through in your head, then try the next one.':pz.miss?'That’s the idea. Try the next one without help.':'Clean solve.'),pz.miss?'':'ok'); }
+  const back=pz.back==null?'':pz.back===''?' You’ve solved this one four times, so it’s fixed.':pz.miss?' It comes back tomorrow.':' It comes back '+fmtD(D(pz.back))+'.';
+  pzSay(pz.src==='mine'?(pz.alt?'That works too. The review’s pick was '+glue(pz.own.line.split(' ')[0])+'.':glue((pz.own.why?pz.own.why:'In the game you played '+pz.own.played+'.')+(pz.own.line?' Better was '+pz.own.line+'.':'')))+back:(pz.shown?'Play it through in your head, then try the next one.':pz.miss?'That’s the idea. Try the next one without help.':'Clean solve.'),pz.miss?'':'ok'); }
 function pzPlayOut(){ if(!pz||pz.done) return; pz.miss=true; pz.shown=true; pzBusy=true; pz.sel=null; const mine=pz, c=pz.c;
   const step=()=>{ if(pz!==mine) return; if(pz.i>=pz.sol.length){ pzSolved(); return; } const u=pz.sol[pz.i], r=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}); if(!r){ pzSolved(); return; } pz.last=u.slice(0,4); pz.i++; pzRender(); setTimeout(step,700); };
   pzSay('Here’s the answer.'); step(); }
 $('pzBoard').addEventListener('click',pzSquare);
 $('pzHint').onclick=()=>{ if(!pz||pz.done) return; pz.miss=true; pz.hint=pz.sol[pz.i].slice(0,2); pz.sel=null; pzSay('Move the highlighted piece.'); pzRender(); };
 $('pzShow').onclick=pzPlayOut;
-$('pzNext').onclick=()=>pzLoad();
-function renderPuzzle(id){ const a=id||'mix'; if(a===pzAngle&&((pz&&!pz.done)||(!pz&&pzBusy))){ if(pz) pzRender(); return; } pzAngle=a; pzLoad(); }
+$('pzNext').onclick=()=>{ if(isDeck(pzAngle)&&!pz){ location.hash=pzFrom; return; } pzLoad(); };
+function renderPuzzle(id){ const a=id||'mix'; if(a===pzAngle&&((pz&&!pz.done)||(!pz&&pzBusy))){ if(pz) pzRender(); return; } pzAngle=a; pzDeck=null; pzLoad(); }
 
 
+/* file letters and rank numbers, under the pieces */
+function withCoords(svg,flip){ let o=''; for(let i=0;i<8;i++) o+=`<text x="${i*12.5+12.2}" y="99.4" text-anchor="end">${'abcdefgh'[flip?7-i:i]}</text><text x=".7" y="${i*12.5+3}">${flip?i+1:8-i}</text>`;
+  return svg.replace('<use ','<g class="co" aria-hidden="true">'+o+'</g><use '); }
 const GL={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 function boardSVG(fen,played,best,flip,tint,acol,threat,tcol){
   const rows=fen.split(' ')[0].split('/'); let sq='', pc='';
@@ -1275,7 +1342,7 @@ function inRange(d){ return !range || (D(today())-D(d))/864e5 < range; }
 function renderGames(){ if(xReady){ renderInbox(); pull(false); }
   document.querySelectorAll('#range button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===range));
   const gs=S.games.map((g,idx)=>({g,idx})).filter(x=>inRange(x.g.d)).sort((a,b)=>a.g.d<b.g.d?1:a.g.d>b.g.d?-1:b.idx-a.idx);
-  const r=rated(), rr=r.filter(x=>inRange(x.d)), W=gs.filter(x=>x.g.res==='W').length, L=gs.filter(x=>x.g.res==='L').length, Dr=gs.length-W-L;
+  const r=rated(), rr=ratedHist().filter(x=>inRange(x.d)), W=gs.filter(x=>x.g.res==='W').length, L=gs.filter(x=>x.g.res==='L').length, Dr=gs.length-W-L;
   $('gHead').textContent=r.length?r.at(-1).r+' '+rc():'Your games'; if(r.length&&S.prov){ const pv=document.createElement('span'); pv.className='mono foot'; pv.textContent=' provisional'; $('gHead').append(pv); }
   const delta=rr.length>1?rr.at(-1).r-rr[0].r:null;
   $('stats').innerHTML=`<div><b>${gs.length}</b><span class="mono foot">Games</span></div><div><b>${W}–${L}${Dr?'–'+Dr:''}</b><span class="mono foot">${Dr?'W–L–D':'Won–lost'}</span></div><div><b>${delta===null?'—':(delta>=0?'+':'')+delta}</b><span class="mono foot">Rating</span></div>`;
@@ -1286,6 +1353,8 @@ function renderGames(){ if(xReady){ renderInbox(); pull(false); }
   const losses=gs.filter(x=>x.g.res!=='W'), cnt={}; losses.forEach(x=>{ const r=x.g.reason; if(REASONS.includes(r)&&r!=='Opponent played well') cnt[r]=(cnt[r]||0)+1; });
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0], tl=$('gTop');
   tl.hidden=!top; if(top) tl.textContent='Most losses come from: '+top[0].toLowerCase()+' ('+top[1]+' of '+losses.length+')';
+  { const k=gateClass(), b=S.games.filter(g=>typeof g.bl==='number'&&(g.cls||classOf(g.tc))===k).sort((x,y)=>x.d<y.d?-1:1).map(g=>g.bl), av=a=>a.reduce((x,y)=>x+y,0)/a.length, A=b.slice(-5), B=b.slice(-10,-5), T=$('gTrend');
+    T.hidden=B.length<3; if(B.length>2){ const x=av(A), y=av(B), d=x-y; T.textContent='You blundered '+x.toFixed(1)+' times a game over your last 5, '+(Math.abs(d)<.15?'about the same as before.':(d<0?'down':'up')+' from '+y.toFixed(1)+' in the '+B.length+' before that.'); } }
   $('gNote').hidden=rc()!=='bullet';
   const gl=$('gameList'); gl.innerHTML=''; $('revdN').textContent=gs.length?gs.length+(gs.length===1?' game':' games'):'';
   if(!gs.length){ gl.innerHTML=`<p class="empty mono">${S.games.length?'No games in this range':'Review your first game to start the log'}</p>`; return; }
@@ -1417,9 +1486,9 @@ function renderReplay(g){
     if(bad&&rp.bm&&at<n){ const t=rp.bm[at]; if(t&&t!=='-'){ const ts=sanLine(rp.fens[at],[t],1)[0]; if(ts){ threat=t; thrTxt=numbered(rp.fens[at],[ts]); } } }
     let svg=boardSVG(rp.fens[at],uci||null,arrow,flip,bad?'var(--err-tint)':'var(--tint)','var(--q-B)',threat,you?null:'var(--violet)');
     if(c&&uci) svg=svg.replace('</svg>',badgeSVG(uci.slice(2,4),flip,c)+'</svg>');
-    $('gBoard').innerHTML=svg;
+    $('gBoard').innerHTML=withCoords(svg,flip);
     const no=Math.ceil(at/2), white=at%2===1;
-    $('gMvNo').textContent=at?('Move '+no+(white?', White':', Black')+(you?', you':'')):'Start';
+    $('gMvNo').textContent=at?('Move '+no+(white?', White':', Black')+(you?', you':'')):'Start'; const ct=clockAt(g,at); if(ct) $('gMvNo').textContent+=' · '+(ct.used<90?ct.used+'s':mmss(ct.used))+' used, '+mmss(ct.left)+' left';
     $('gSan').textContent=at?(white?no+'.':no+'…')+rp.sans[at-1]:'Start';
     $('gQ').innerHTML=c&&Q[c]?`<span class="qpill"><b style="background:${Q[c].col}">${Q[c].glyph}</b>${Q[c].name}</span>`:'';
     $('gEval').textContent=standingNow(rp.ev[at])+'.';
@@ -1479,7 +1548,8 @@ function renderGame(idx){
     const txt=document.createElement('div');
     const mv=document.createElement('div'); mv.className='mv'; mv.textContent=m.move+(m.who==='opponent'?', their slip':m.missedMate?', mate missed':'');
     const ev=document.createElement('div'); ev.className='ev'; ev.textContent=swingText(m.evalBefore,m.evalAfter); txt.append(mv,ev);
-    if(m.why){ const wy=document.createElement('div'); wy.className='ln'; wy.textContent=glue(m.why.replace(/^\S+\s/,'').replace(/^./,ch=>ch.toUpperCase())); txt.append(wy); }
+    if(m.who==='you'&&typeof m.t==='number'){ const tk=document.createElement('div'); tk.className='mono foot tk'; tk.textContent='You spent '+secs(m.t)+', with '+mmss(m.l)+' left.'; txt.append(tk); }
+    if(m.why){ const wy=document.createElement('div'); wy.className='ln'; wy.textContent=glue(m.why.replace(/^\S+\s/,'').replace(/: (you|the evaluation) went from .*$/,'.').replace(/^./,ch=>ch.toUpperCase())); txt.append(wy); }
     if(m.who==='you'&&(m.line||m.best)){ const ln=document.createElement('div'); ln.className='ln'; ln.append('Better was '); const em=document.createElement('em'); em.textContent=glue(m.line||m.best); ln.append(em); txt.append(ln); }
     if(rtxt){ const tl=document.createElement('div'); tl.className='ln thr'; tl.innerHTML=m.who==='you'?'<i></i>':''; tl.append(glue(m.who==='you'?'Allows '+rtxt:'Your chance: '+rtxt)); txt.append(tl); }
     d.append(txt); body.append(d);
@@ -1488,9 +1558,11 @@ function renderGame(idx){
   { const raw=String(g.review||''), lines=raw.split(/\n+/).map(x=>x.trim()).filter(Boolean);
     let lesson=String(g.lesson||'').trim(); const li=lines.findIndex(x=>/^Lesson:/i.test(x)); if(li>=0){ if(!lesson) lesson=lines[li].replace(/^Lesson:\s*/i,''); lines.splice(li,1); }
     const sum=lines.shift()||''; const covered=(g.moments||[]).filter(m=>m.who==='you').every(m=>m.why);
-    $('gdSum').textContent=sum; const L=$('gdLesson'); L.innerHTML=''; if(lesson){ const b=document.createElement('b'); b.textContent='Next game'; L.append(b,lesson); }
+    const bad=(g.moments||[]).filter(m=>m.who==='you'&&typeof m.t==='number'), fast=bad.filter(m=>rushed(g,m)).length;
+    $('gdSum').textContent=sum+(fast>1?' You played '+(fast===bad.length?(fast===2?'both of your':'all '+fast+' of your'):fast+' of your '+bad.length)+' biggest mistakes in 5 seconds or less, with plenty of time left.':''); const L=$('gdLesson'); L.innerHTML=''; if(lesson){ const b=document.createElement('b'); b.textContent='Next game'; L.append(b,lesson); }
     $('gdReview').textContent=covered&&(g.moments||[]).length?'':lines.join('\n'); $('gdReview').hidden=!$('gdReview').textContent; }
   { const oo=OPENINGS.find(x=>x.side===g.side&&OP_MATCH[x.id]&&OP_MATCH[x.id].test(g.opening||'')), a=$('gdOpen'); a.hidden=!oo; if(oo){ a.href='#open-'+oo.id; a.querySelector('.t span').textContent='Study the '+oo.name; a.querySelector('.t .mono').textContent='Lines for the opening in this game'; } }
+  { const n=gamePuzzles(g).length, a=$('gdRetry'); a.hidden=!n; a.href='#puzzle-game-'+idx; a.querySelector('.t .mono').textContent=n===1?'Find the better move yourself':n+' positions: find the better move yourself'; }
   try{ renderReplay(g); }catch(e){ $('gdReplay').hidden=true; }
   $('gdDone').textContent=gdFrom==='home'?'Back to today':gdFrom==='plan'?'Back to plan':/^day-/.test(gdFrom)?'Back to that day':'Back to games';
 }
@@ -1526,11 +1598,12 @@ function engine(){
   engReady.catch(()=>{ engReady=null; pool=null; });
   return engReady;
 }
-function takeW(){ const p=pool.find(x=>!x.busy); if(p){ p.busy=true; return Promise.resolve(p); } return new Promise(r=>waitQ.push(r)); }
+/* first: a player is waiting, so go ahead of any background review */
+function takeW(first){ const p=pool.find(x=>!x.busy); if(p){ p.busy=true; return Promise.resolve(p); } return new Promise(r=>first?waitQ.unshift(r):waitQ.push(r)); }
 function giveW(p){ const r=waitQ.shift(); if(r) r(p); else p.busy=false; }
 const goCmd=deep=>engKind==='sf18'?(deep?'go depth 16 movetime 3000':'go depth 14 movetime 2500'):(deep?'go movetime 900':'go movetime 350');
 const UCI=/^[a-h][1-8][a-h][1-8][qrbn]?$/;
-async function evalFen(fen,deep){ const p=await takeW(); if(!p) throw new Error('engine stopped');
+async function evalFen(fen,deep,first){ const p=await takeW(first); if(!p) throw new Error('engine stopped');
   let tm=null;
   try{ return await new Promise((res,rej)=>{ const L={}; p.rej=rej;
     /* a phone can kill an engine copy without telling us: give up after 20s of a visible screen */
@@ -1555,6 +1628,18 @@ function sanLine(fen,ucis,n){ const t=new Chess(fen),o=[]; for(const u of ucis.s
 function numbered(fen,sans){ let no=+fen.split(' ')[5], w=fen.split(' ')[1]==='w', s=''; sans.forEach((m,i)=>{ if(w) s+=no+'.'+m+' '; else { s+=(i===0?no+'…':'')+m+' '; no++; } w=!w; }); return s.trim(); }
 function cleanPgn(t){ let s=t.replace(/\{[^}]*\}/g,' ').replace(/;[^\n]*/g,' ').replace(/\$\d+/g,' '); let p; do{ p=s; s=s.replace(/\([^()]*\)/g,' '); }while(s!==p); return s.replace(/[ \t]+/g,' '); }
 function tcLabel(tc){ if(!tc) return ''; if(tc.includes('/')) return 'Daily'; const [b,inc]=tc.split('+'); const m=Math.round(+b/60); return inc&&+inc?`${m}|${inc}`:`${m} min`; }
+/* chess.com's PGN notes the clock after every move: {[%clk 0:09:58.1]}. Kept as seconds left, one per move (g.ck), with the base time and increment (g.ci). */
+function stampClock(g,raw,tc){
+  const m=String(tc||'').match(/^(\d+)(?:\+(\d+))?$/), ck=raw?[...raw.matchAll(/\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map(x=>+x[1]*3600+ +x[2]*60+ +x[3]):[];
+  if(m&&ck.length&&g.mv&&ck.length===g.mv.split(' ').filter(Boolean).length){ g.ck=ck.map(x=>Math.round(x*10)/10).join(','); g.ci=[+m[1],+(m[2]||0)]; }
+  (g.moments||[]).forEach(x=>{ const c=typeof x.ply==='number'&&clockAt(g,x.ply+1); if(c){ x.t=c.used; x.l=c.left; } }); }
+/* move i counts from 1 */
+function clockAt(g,i){ if(!g.ck||!g.ci||i<1) return null; const a=g.ck.split(',').map(Number); if(i>a.length) return null;
+  return {left:a[i-1],used:Math.max(0,Math.round((i>2?a[i-3]:g.ci[0])+g.ci[1]-a[i-1]))}; }
+/* a mistake played fast with plenty of time left */
+function rushed(g,m){ return typeof m.t==='number'&&!!g.ci&&m.t<=Math.min(5,g.ci[0]/120)&&m.l>=Math.max(30,g.ci[0]/4); }
+const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const secs=n=>n<1?'under a second':n===1?'1 second':n<90?n+' seconds':'about '+Math.round(n/60)+' minutes';
 function openingName(h){ if(h.ECOUrl){ const out=[]; for(const w of h.ECOUrl.split('/').pop().split('-')){ if(/\d/.test(w)) break; out.push(w); } if(out.length) return out.slice(0,3).join(' '); } return h.Opening||''; }
 function localDate(h){ if(h.UTCDate&&h.UTCTime){ const d=new Date(h.UTCDate.replace(/\./g,'-')+'T'+h.UTCTime+'Z'); if(!isNaN(d)) return iso(d); } const v=(h.Date||'').replace(/\./g,'-'); return /^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(D(v))?v:today(); }
 
@@ -1724,7 +1809,7 @@ async function reviewGame(){
   say('Starting engine');
   try{ await engine(); }catch(e){ finish('The engine couldn’t start on this device.',true); return; }
   const total=Math.ceil(moves.length/2);
-  const {entry,dup}=await buildReview(c,side,{step:i=>{ btn.style.setProperty('--p',((i+1)/moves.length*100).toFixed(1)+'%'); say('Move '+Math.min(total,Math.floor(i/2)+1)+' of '+total); },check:(j,n)=>say('Checking key moments '+Math.round((j+1)/n*100)+'%'),say:t=>{ say(t); btn.style.setProperty('--p','100%'); }});
+  const {entry,dup}=await buildReview(c,side,{pgn:raw,step:i=>{ btn.style.setProperty('--p',((i+1)/moves.length*100).toFixed(1)+'%'); say('Move '+Math.min(total,Math.floor(i/2)+1)+' of '+total); },check:(j,n)=>say('Checking key moments '+Math.round((j+1)/n*100)+'%'),say:t=>{ say(t); btn.style.setProperty('--p','100%'); }});
   $('pgnIn').value=''; finish('');
   if(dup) toast('Already in your log, updated');
   afterReview();
@@ -1769,6 +1854,7 @@ async function buildReview(c,side,prog,link){
   const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:link||h.Link||'',cls:(inboxOf(link||h.Link)||{}).cls||classOf(h.TimeControl),
     acc:facts.yourAccuracy,ccAcc:ccOf(link||h.Link,0),ccOpp:ccOf(link||h.Link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||'',k:m.k||''}))};
   if(prog.user&&prog.user!==S.user) throw new Error('user changed');
+  stampClock(entry,prog.pgn,h.TimeControl); if(K&&K.ck){ entry.ck=K.ck; entry.ci=K.ci; stampClock(entry); }
   if(K){ ['d','vs','tc','res','side','opening','link','cls'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
   entry.key=entry.link||[entry.d,entry.vs,entry.res,moves.length,moves.slice(0,8).map(x=>x.san).join('')].join('|');
   { const it=inboxOf(entry.link); if(it&&it.uuid) entry.uuid=it.uuid; const g0=gid(entry.link); if(!entry.uuid&&/-/.test(g0)) entry.uuid=g0; if(it&&/-/.test(g0)) entry.link=it.url; }
@@ -1777,7 +1863,7 @@ async function buildReview(c,side,prog,link){
   const dup=S.games.some(same);
   S.games=S.games.filter(x=>!same(x));
   S.games.push(entry); if(S.games.length>300) S.games=S.games.slice(-300);
-  [...S.games].sort((a,b)=>a.d<b.d?1:-1).slice(40).forEach(x=>{ delete x.mv; delete x.ev; delete x.cl; delete x.bm; });
+  [...S.games].sort((a,b)=>a.d<b.d?1:-1).slice(40).forEach(x=>{ delete x.mv; delete x.ev; delete x.cl; delete x.bm; delete x.ck; });
   const elo=+(side==='w'?h.WhiteElo:h.BlackElo);
   if(!S.user&&elo&&classOf(h.TimeControl)==='rapid'){ const old=S.ratings.find(o=>o.d===entry.d)||{}; S.ratings=S.ratings.filter(o=>o.d!==entry.d).concat({d:entry.d,rapid:elo,puzzle:old.puzzle||null,rush:old.rush||null}); }
   if(prog.quiet) entry.fresh=1;
@@ -1804,7 +1890,7 @@ function route(){
   if(sc.name==='game'&&curName==='day'&&dayId) gdFrom='day-'+dayId;
   if(sc.name==='plan'&&curName!=='plan') viewPhase=S.phase;
   if(sc.name==='open'&&curName&&curName!=='open') opFrom=['home','plan','session','game'].includes(curName)?(curName==='game'?'game-'+gdIdx:curName):'plan';
-  if(sc.name==='puzzle'&&curName&&curName!=='puzzle') pzFrom=curName==='day'&&dayId?'day-'+dayId:['home','plan','session'].includes(curName)?curName:'home';
+  if(sc.name==='puzzle'&&curName&&curName!=='puzzle') pzFrom=curName==='day'&&dayId?'day-'+dayId:['home','plan','session'].includes(curName)?curName:curName==='game'?'game-'+gdIdx:'home';
   if(sc.name!=='session') sessPinned=false;
   renderScreen(sc);
   document.body.classList.toggle('deep',sc.name!=='home');
@@ -1821,6 +1907,9 @@ function route(){
   if(sc.name==='review'&&!reviewing) setTimeout(()=>{ if(!$('pgnIn').value) $('pgnIn').focus({preventScroll:true}); },700);
 }
 window.addEventListener('hashchange',route);
+/* arrow keys step through a game or an opening line */
+document.addEventListener('keydown',e=>{ if(e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)||!/^Arrow(Left|Right)$/.test(e.key)) return;
+  const f=e.key==='ArrowRight', b=$(curName==='game'?(f?'gNext':'gPrev'):curName==='open'&&!$('opView').hidden&&opMode==='learn'?(f?'opNextB':'opPrev'):''); if(b&&!b.disabled){ e.preventDefault(); b.click(); } });
 
 if(!ss.get('kc-intro')&&!RM){ document.body.classList.add('intro'); ss.set('kc-intro','1'); setTimeout(()=>document.body.classList.remove('intro'),1800); }
 $('s-home').hidden=true;
@@ -1925,6 +2014,9 @@ async function pull(force){
     const pl={};
     mine.forEach(g=>{ if(!g.end_time) return; const ds=iso(new Date(g.end_time*1000)), you=g.white.username.toLowerCase()===me?g.white:g.black, r=resultFor(you.result);
       if(!r) return; const a=pl[ds]||(pl[ds]=[0,0,0]); a[r==='W'?0:r==='L'?1:2]++; });
+    /* a rating graph from the first visit: the last rated game of each day */
+    [...mine].sort((a,b)=>a.end_time-b.end_time).forEach(g=>{ const k=g.time_class||classOf(g.time_control), r=(g.white.username.toLowerCase()===me?g.white:g.black).rating;
+      if(!k||!r||!g.end_time||g.rated===false) return; if(!S.hist) S.hist={}; (S.hist[k]||(S.hist[k]={}))[iso(new Date(g.end_time*1000))]=r; });
     /* recount every day the pulled months cover, so a day once counted wrongly (a variant, an odd code) is corrected */
     const from=found.reduce((a,g)=>g.end_time&&g.end_time<a?g.end_time:a,Infinity), fromD=from<Infinity?iso(new Date(from*1000)):t;
     const keep={}; Object.keys(S.played||{}).forEach(ds=>{ if(ds<fromD) keep[ds]=S.played[ds]; });
@@ -1936,7 +2028,7 @@ async function pull(force){
     /* chess.com includes accuracy in its public data only for games reviewed on chess.com */
     const byLink={}; S.games.forEach(x=>gameIds(x).forEach(k=>{ byLink[k]=x; }));
     let ccN=0; mine.forEach(g=>{ const e=byLink[gid(g.url)]||(g.uuid&&byLink[String(g.uuid).toLowerCase()]); if(!e) return;
-      if(g.uuid&&!e.uuid) e.uuid=g.uuid; if(gid(e.link)!==gid(g.url)) e.link=g.url; if(!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
+      if(g.uuid&&!e.uuid) e.uuid=g.uuid; if(gid(e.link)!==gid(g.url)) e.link=g.url; if(!e.ck&&e.mv&&g.pgn) stampClock(e,g.pgn,g.time_control); if(!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
       const a=g.accuracies[side], b=g.accuracies[o]; if(typeof a==='number'&&(e.ccAcc!==a||e.ccOpp!==b)){ e.ccAcc=a; e.ccOpp=b; ccN++; } });
     const logged=loggedIds();
     inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!isLogged(logged,g.url,g.uuid)&&g.pgn&&resultFor((g.white.username.toLowerCase()===me?g.white:g.black).result))
@@ -1993,7 +2085,7 @@ async function bgReview(){
       if(!c.load_pgn(cleanPgn(it.pgn),{sloppy:true})||c.history().length<2){ S.skipped=Object.assign({},S.skipped,{[it.url]:Date.now()}); save(); continue; }
       try{ await engine(); }catch(e){ break; }
       bgUrl=it.url; renderInbox();
-      let r=null; try{ r=await buildReview(c,it.side,{quiet:true,d:iso(new Date(it.end*1000)),user:S.user},it.url); }catch(e){ r=null; }
+      let r=null; try{ r=await buildReview(c,it.side,{quiet:true,pgn:it.pgn,d:iso(new Date(it.end*1000)),user:S.user},it.url); }catch(e){ r=null; }
       bgUrl=null; if(!r) break;
       inbox=inbox.filter(x=>x.url!==it.url); inboxRefresh(); renderVisible();
       const idx=S.games.indexOf(r.entry);

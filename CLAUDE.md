@@ -9,10 +9,11 @@ The localStorage keys keep the old `kc-` prefix (`kc-coach-state`, `kc-inbox`, `
 ## Files
 
 - `index.html`: the whole app (HTML, CSS and JS in one file, about 2,000 lines). This is the source of truth. There is no build step.
-- `sw.js`: service worker. Network-first for the page, cache-first for everything else.
+- `sw.js`: service worker. Network-first for the page (the saved copy if the server is slow or answers with an error), cache-first for everything else.
 - `chess.js`: chess.js 0.10.3 (move generation, PGN parsing). Exposes a global `Chess`.
 - `sf18.js` + `sf18.wasm`: Stockfish 18 lite (single-threaded), run as Web Workers. `stockfish.js` is Stockfish 10 (asm.js), the fallback for devices without WebAssembly.
 - `manifest.webmanifest`, `icons/`: home-screen app metadata.
+- `icons/preview.png`: the link preview image (1200×630). The `og:` tags in `index.html` need full addresses, so update them if the site moves.
 - `fonts/`: Inter Tight and Kode Mono, weight 400, latin subset (woff2), with their SIL OFL license texts. Self-hosted: the app loads nothing from Google. New font files go in `SHELL` in `sw.js`.
 - `LICENSE`: GPL-3.0, because the app ships Stockfish.
 
@@ -44,6 +45,10 @@ Search for these names rather than trusting line numbers.
 - `renderGame`, `renderReplay`, `boardSVG`: the game review screen, advantage graph, replay board and arrows (green = best move, red = what a mistake allows, violet = the player's chance after an opponent's slip).
 - `OPENINGS`, `renderOpenings`, `opStart`, `opTap`: the opening trainer (Learn and Drill). Lines were checked with Stockfish 16 at depth 16 so the player's side never drops more than 0.45 pawns.
 - `pzLoad`, `pzRender`, `pzTry`: in-app puzzles from the Lichess puzzle API (CC0), or from the player's own missed chances when offline.
+- `retryList`, `retryMark`, `deckOf`, `pzJudge`: the player's own mistakes as puzzles that come back. See the retry rules below.
+- `stampClock`, `clockAt`, `rushed`: chess.com clock times (`g.ck` seconds left per move, `g.ci` base and increment; `t` used and `l` left on each moment). Daily games have none.
+- `ratedHist`, `S.hist`: the rating graph on Games.
+- `withCoords`: file and rank labels on the big boards.
 - `route`, `screenOf`, `renderScreen`, `renderVisible`: hash routing (`#home`, `#games`, `#game-3`, `#puzzle-fork`, `#open-london`, `#day-2026-12-21`, …).
 - `gid`, `gameIds`, `loggedIds`: match chess.com games. See the gotchas below.
 
@@ -52,6 +57,10 @@ Search for these names rather than trusting line numbers.
 - **Two ids per chess.com game.** The API's `url` uses a number (`/game/live/188459157188`), but the `[Link]` tag inside the PGN uses a UUID (`/game/live/cbd2a427-…`). Always match games through `gid()` and `gameIds()`, never by comparing raw URLs. Getting this wrong made the app review the same game in an endless loop, and made pasted games overwrite each other.
 - **Background work must not redraw a board in use.** `renderVisible()` skips the puzzle, opening, game, review and session screens on purpose. Redrawing them resets the user's progress.
 - **Ratings come from chess.com stats only.** A PGN's `WhiteElo`/`BlackElo` is the rating *before* that game, so it must not overwrite the stats rating.
+- **`S.hist` is for the graph only.** It holds the rating the API lists with each game, so the graph works from the first visit. Never show it as the current rating, the best rating or a gate value.
+- **Retrying mistakes.** `S.retry.k` maps a puzzle key to `[clean solves in a row, next date]`: back in 3, 7 and 21 days after clean solves, tomorrow after a miss or a hint, fixed after the fourth. Today offers 5 a day (`RETRY_DAY`). `#puzzle-retry` and `#puzzle-game-3` are fixed lists (`pzDeck`); extra practice on one that isn't due doesn't move its date.
+- **More than one move can be right.** In a puzzle from the player's own game, a move that isn't the review's pick goes to the engine (`pzJudge`) and counts if it costs under 5 points of win chance. If the engine can't run, it is not counted as a miss. Lichess puzzles have one answer.
+- **Phase goals follow the class in use** (`gateClass`): rapid, blitz or daily. Bullet players work toward rapid.
 - **The rating is per time class.** `S.ratings` entries are keyed by class (`{d, rapid:1050, blitz:880}`), and `S.rc` names the class in use. Always read ratings through `rated()`, never `x.rapid`. `pickClass` uses rapid if the player has a rapid rating and played rapid in the pulled months (or played nothing); otherwise the class they played most among those with a rating. The card and the Games header name the class.
 - **Provisional ratings.** `S.prov` is set when the stats `rd` is above `PROV_RD` (110, the Lichess line; chess.com doesn't publish its own). Show "provisional" next to the rating wherever it appears.
 - **Time class, not base time.** Rapid means chess.com's `time_class`. When it's missing (pasted games, old saves), `classOf` applies chess.com's rule: base + 40 × increment, under 180s bullet, under 600s blitz. So 5|10 is rapid.

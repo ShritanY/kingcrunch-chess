@@ -1,4 +1,4 @@
-const CACHE = 'chess-coach-v38';
+const CACHE = 'chess-coach-v39';
 const SHELL = [
   './',
   './index.html',
@@ -27,13 +27,11 @@ self.addEventListener('activate', event => {
 });
 
 // App files: cached copy first, refreshed in the background.
-// Fonts: cached after the first online visit so the app looks right offline.
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (url.origin !== location.origin && !isFont) return;
+  if (url.origin !== location.origin) return;
 
   // The page itself: try the network first so updates show up on the next open.
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html')) {
@@ -41,8 +39,9 @@ self.addEventListener('fetch', event => {
       caches.open(CACHE).then(async cache => {
         try {
           const res = await Promise.race([fetch(req, { cache: 'no-cache' }), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))]);
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
+          if (res && res.ok) { cache.put(req, res.clone()); return res; }
+          // The server answered with an error page (Pages is down, or the site moved): keep the installed app working.
+          return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || res;
         } catch (e) {
           return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || fetch(req);
         }
