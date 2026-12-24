@@ -13,6 +13,7 @@ The localStorage keys keep the old `kc-` prefix (`kc-coach-state`, `kc-inbox`, `
 - `chess.js`: chess.js 0.10.3 (move generation, PGN parsing). Exposes a global `Chess`.
 - `sf18.js` + `sf18.wasm`: Stockfish 18 lite (single-threaded), run as Web Workers. `stockfish.js` is Stockfish 10 (asm.js), the fallback for devices without WebAssembly.
 - `manifest.webmanifest`, `icons/`: home-screen app metadata.
+- `icons/logo.svg`, `icons/logo-dark.svg`: the full logo, with a ? and a ! as crumbs. For large uses only; small sizes use the plain cookie.
 - `icons/preview.png`: the link preview image (1200×630). The `og:` tags in `index.html` need full addresses, so update them if the site moves.
 - `fonts/`: Inter Tight and Kode Mono, weight 400, latin subset (woff2), with their SIL OFL license texts. Self-hosted: the app loads nothing from Google. New font files go in `SHELL` in `sw.js`.
 - `LICENSE`: GPL-3.0, because the app ships Stockfish.
@@ -43,7 +44,8 @@ Search for these names rather than trusting line numbers.
 - `moveClass`: move ratings (Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Miss, Blunder, Forced). The cut-offs follow chess.com's published expected-points bands; the rest is our own.
 - `explainMove`, `writeReview`, `LESSON`: turn engine output into plain-English reasons ("left your rook on a6 hanging, and 30.Bxa6 wins it") and the per-game lesson.
 - `whySteps`, `mountWhy`: a mistake shown on the board in a few steps, one plain sentence each (in a review: what went wrong, then what works; after a solved retry: what works first, starting from the board the player is looking at). Used after a retry and by "Show me why" in a review. Every reason is worked out from the position. If it can't find one, it says how the position stands rather than guessing. If the player was already losing, it says so as background, never as the result of the better move.
-- `renderGame`, `renderReplay`, `boardSVG`: the game review screen, advantage graph, replay board and arrows (green = best move, red = what a mistake allows, violet = the player's chance after an opponent's slip).
+- `crunchOn`, `crunchTo`, `crunchDone`: the review screen while a game is reviewed. The `#cookie` svg holds six drawings (whole, four bites, crumbs) and shows one at a time, following real engine progress. When done it lists up to three key moments. "Review all" skips the done screen. The name is a pun on this: use "crunch" for the act of reviewing here, and "review" everywhere else so new players understand it.
+- `renderGame`, `renderReplay`, `boardSVG`: the game review screen, advantage graph, replay board and arrows (green = best move, red = what a mistake allows, violet (`--chance`) = the player's chance after an opponent's slip).
 - `OPENINGS`, `renderOpenings`, `opStart`, `opTap`: the opening trainer (Learn and Drill). Lines were checked with Stockfish 16 at depth 16 so the player's side never drops more than 0.45 pawns.
 - `pzLoad`, `pzRender`, `pzTry`: in-app puzzles from the Lichess puzzle API (CC0), or from the player's own missed chances when offline.
 - `retryList`, `retryMark`, `deckOf`, `pzJudge`: the player's own mistakes as puzzles that come back. See the retry rules below.
@@ -85,6 +87,6 @@ There are no automated tests in the repo. What has worked:
 
 ## Style
 
-- Fonts: Inter Tight (UI, headings) and Kode Mono (labels, numbers), both weight 400, self-hosted from `fonts/`. Accent violet `#B59DFD`, with `--violet-ink` for violet text. Text colours meet WCAG AA, and tap targets are at least 44px.
+- Fonts: Inter Tight (UI, headings) and Kode Mono (labels, numbers), both weight 400, self-hosted from `fonts/`. Accent caramel `#E0A04F` (`--accent`), with `--accent-ink` for caramel text. Violet `#B59DFD` (`--chance`) is only for the player's chance on the board, because caramel disappears on the maple and walnut squares. The logo is the bitten checkerboard cookie (`#mk`). Text colours meet WCAG AA, and tap targets are at least 44px.
 - Copy is written as a coach: short, specific, past tense for what happened in a game, plain words ("evaluation", not "eval"). Never explain a mistake with a line of notation: say what the pieces do, and show it on the board. American spelling.
 - Commit as `ShritanY`.

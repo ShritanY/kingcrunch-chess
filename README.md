@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="icons/logo-dark.svg"><img src="icons/logo.svg" alt="" width="320"></picture>
+
 # Crunch Chess
 
 Your chess.com games, reviewed and explained in plain words. Crunch Chess ("Crunch" on your home screen) reviews each game with Stockfish on your phone, finds the habit costing you the most, and gives you a daily plan, puzzles and opening drills. Games and ratings load from chess.com's public data.
