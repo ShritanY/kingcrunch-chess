@@ -216,12 +216,13 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:1.5px solid 
 .scrub{display:flex;flex-direction:column;gap:14px}
 .scrub .board{width:100%;height:auto;aspect-ratio:1;border-radius:10px}
 .rows>.section{padding:16px 16px 6px}
-.coach{display:flex;flex-direction:column;gap:10px;min-width:0}
+.coach{display:flex;flex-direction:column;gap:10px;min-width:0}.coach>*{flex-shrink:0}
 .coach[hidden],.scrub[hidden],.steps2[hidden],.legend[hidden],.gwhy[hidden],.acts[hidden],.acts [hidden]{display:none}
 .coach .ch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .coach .ch .num{margin-left:auto;padding:4px 10px;border-radius:8px;background:var(--bg);font-size:.92rem}
 .coach #gQ:empty{display:none}
-.coach .say{font:400 1.1rem/1.45 var(--head);min-height:4.35em}
+.coach .say{font:400 1.1rem/1.45 var(--head);min-height:4.35em;transition:opacity .2s ease-out}.coach .say.wait{opacity:0;transition-duration:.1s}
+#gCur{transition:transform .26s cubic-bezier(.3,.1,.2,1)}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .gwhy{scroll-margin-top:12px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}.gwhy .why{width:100%}
 .coach .mvno{font:400 .74rem var(--mono);color:var(--foot)}
@@ -1163,7 +1164,7 @@ function opDraw(){
   if(op.bad){ const [x,y]=xy(op.bad); ov+=`<rect x="${x}" y="${y}" width="12.5" height="12.5" fill="var(--bd-err)"/>`; }
   if(drill&&op.sel){ const c=new Chess(op.fens[k]); const [x,y]=xy(op.sel); ov+=`<rect x="${x+.6}" y="${y+.6}" width="11.3" height="11.3" fill="none" stroke="var(--chance)" stroke-width="1.4" rx="1.5"/>`;
     c.moves({square:op.sel,verbose:true}).forEach(m=>{ const [a,b]=xy(m.to); ov+=m.captured?`<circle cx="${a+6.25}" cy="${b+6.25}" r="5.3" fill="none" stroke="var(--chance)" stroke-width="1.1" opacity=".9"/>`:`<circle cx="${a+6.25}" cy="${b+6.25}" r="1.9" fill="var(--chance)" opacity=".9"/>`; }); }
-  $('opBoard').innerHTML=withCoords(svg,flip).replace('</svg>',ov+'</svg>').replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Opening board"');
+  $('opBoard').innerHTML=withCoords(svg,flip).replace('</svg>',ov+'</svg>').replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Opening board"'); const slid=glide($('opBoard'),op.fens[k],flip,260);
   /* the move just played, and why */
   const mv=$('opMove'), why=$('opWhy'), nx=$('opNext');
   if(k===0){ mv.textContent='Start'; why.textContent=drill?(opMine(0)?'Your move. Play the first move of the line.':'Watch White’s first move.'):'Tap → to step through the line.'; }
@@ -1171,6 +1172,7 @@ function opDraw(){
   if(drill){ nx.textContent=op.done?(op.miss?'Line done with '+op.miss+(op.miss===1?' slip':' slips')+'. Go again for a clean run.':'Clean run. '+(opMastered(o.id,opLine)?'Line mastered.':'One more clean run to master it.')):(k<n&&opMine(k)?'Your move':'');
     nx.className='mono '+(op.done&&!op.miss?'ok':''); }
   else { nx.className='mono'; nx.textContent=k<n?'Next: '+opLabel(op.fens[k],ln.moves[k][0])+(opMine(k)?' (you)':''):'End of the line. Try it in Drill.'; }
+  if(slid) [mv,why,nx].forEach(e=>e.animate([{opacity:.2},{opacity:1}],{duration:220,easing:'ease-out'}));
   $('opLearnBtns').hidden=drill; $('opDrillBtns').hidden=!drill;
   $('opFirst').disabled=$('opPrev').disabled=k===0; $('opNextB').disabled=k>=n;
   $('opHint').disabled=op.done||!(k<n&&opMine(k));
@@ -1351,14 +1353,28 @@ function boardSVG(fen,played,best,flip,tint,acol,threat,tcol){
   const rows=fen.split(' ')[0].split('/'); let sq='', pc='';
   const xy=s=>{ const f=s.charCodeAt(0)-97, r=+s[1]-1; return flip?[(7-f)*12.5,r*12.5]:[f*12.5,(7-r)*12.5]; };
   for(let r=0;r<8;r++) for(let f=0;f<8;f++){ const x=(flip?7-f:f)*12.5, y=(flip?7-r:r)*12.5; sq+=`<rect x="${x}" y="${y}" width="12.5" height="12.5" fill="var(${(r+f)%2?'--bd-d':'--bd-l'})"/>`; }
-  if(played){ for(const s of [played.slice(0,2),played.slice(2,4)]){ const [x,y]=xy(s); sq+=`<rect x="${x}" y="${y}" width="12.5" height="12.5" fill="${!tint||tint==='var(--err-tint)'?'var(--bd-err)':'var(--bd-hi)'}"/>`; } }
+  if(played){ for(const s of [played.slice(0,2),played.slice(2,4)]){ const [x,y]=xy(s); sq+=`<rect x="${x}" y="${y}" width="12.5" height="12.5" class="hi" fill="${!tint||tint==='var(--err-tint)'?'var(--bd-err)':'var(--bd-hi)'}"/>`; } }
   rows.forEach((rw,r)=>{ let f=0; for(const ch of rw){ if(/\d/.test(ch)){ f+=+ch; continue; } const x=(flip?7-f:f)*12.5+6.25, y=(flip?7-r:r)*12.5+10.4, w=ch===ch.toUpperCase();
     pc+=`<use href="#${w?'w':'b'}${ch.toLowerCase()}" transform="translate(${x-6.25},${y-10.4}) scale(.3125)"/>`; f++; } });
-  const arrow=(u,col,w)=>{ if(!u||u.length<4||u==='-') return ''; const [x1,y1]=xy(u.slice(0,2)), [x2,y2]=xy(u.slice(2,4)); const ax=x1+6.25, ay=y1+6.25, bx=x2+6.25, by=y2+6.25, L=Math.hypot(bx-ax,by-ay)||1, ux=(bx-ax)/L, uy=(by-ay)/L, h=w*2.1, hw=w*1.42;
-    return `<line x1="${ax}" y1="${ay}" x2="${bx-ux*(h-1.8)}" y2="${by-uy*(h-1.8)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity=".9"/><path d="M${bx} ${by} L${bx-ux*h-uy*hw} ${by-uy*h+ux*hw} L${bx-ux*h+uy*hw} ${by-uy*h-ux*hw}Z" fill="${col}" opacity=".9"/>`; };
-  const ar=arrow(threat,tcol||'var(--q-u)',1.9)+arrow(best,acol||'var(--q-B)',2.4);
-  return `<svg class="board" viewBox="0 0 100 100" role="img" aria-label="Board position">${sq}${pc}${ar}</svg>`;
+  const ar=arrowSVG(threat,tcol||'var(--q-u)',1.9,flip)+arrowSVG(best,acol||'var(--q-B)',2.4,flip);
+  return `<svg class="board" viewBox="0 0 100 100" role="img" aria-label="Board position">${sq}${pc}<g class="ar">${ar}</g></svg>`;
 }
+function arrowSVG(u,col,w,flip){ if(!u||u.length<4||u==='-') return ''; const xy=s=>{ const f=s.charCodeAt(0)-97, r=+s[1]-1; return flip?[(7-f)*12.5,r*12.5]:[f*12.5,(7-r)*12.5]; };
+  const [x1,y1]=xy(u.slice(0,2)), [x2,y2]=xy(u.slice(2,4)); const ax=x1+6.25, ay=y1+6.25, bx=x2+6.25, by=y2+6.25, L=Math.hypot(bx-ax,by-ay)||1, ux=(bx-ax)/L, uy=(by-ay)/L, h=w*2.1, hw=w*1.42;
+    return `<line x1="${ax}" y1="${ay}" x2="${bx-ux*(h-1.8)}" y2="${by-uy*(h-1.8)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity=".9"/><path d="M${bx} ${by} L${bx-ux*h-uy*hw} ${by-uy*h+ux*hw} L${bx-ux*h+uy*hw} ${by-uy*h-ux*hw}Z" fill="${col}" opacity=".9"/>`; }
+/* Call after drawing a board: the pieces slide there from the position it showed before, instead of jumping. A taken piece fades out under the one
+   that took it. Arrows and the rating badge wait for the move to land. The board remembers its slide (wrap._g), so a redraw halfway carries on. ms 0: no slide */
+function glide(wrap,fen,flip,ms){ const g=wrap._g, now=performance.now(), same=!!g&&g.to===fen, live=same&&now-g.t<g.ms+200, t=live?now-g.t:0, from=live?g.from:!same&&g&&g.flip===flip?g.to:'';
+  if(live) ms=g.ms; else if(!same&&g&&now-g.t<g.ms) ms*=.55; /* stepping fast */
+  if(RM||!wrap.animate) ms=0; wrap._g={to:fen,from:ms?from:'',flip,ms,t:now-t}; if(!ms||!from) return false;
+  const list=f=>{ const o=[]; f.split(' ')[0].split('/').forEach((rw,y)=>{ let x=0; for(const ch of rw){ if(/\d/.test(ch)) x+=+ch; else o.push({ch,x:x++,y}); } }); return o; }, has=(L,p)=>L.some(q=>q.x===p.x&&q.y===p.y&&q.ch===p.ch);
+  const A=list(from), B=list(fen), els=[...wrap.querySelectorAll('use')], ar=wrap.querySelector('.ar'), T=p=>'translate('+(flip?7-p.x:p.x)*12.5+'px,'+(flip?7-p.y:p.y)*12.5+'px) scale(.3125)', low=c=>c===c.toLowerCase(), go=(el,k,d,delay,fill)=>el.animate(k,{duration:d,delay:(delay||0)-t,easing:'cubic-bezier(.3,.1,.2,1)',fill:fill||'backwards'});
+  const gone=A.filter(p=>!has(B,p)), come=B.map((p,i)=>Object.assign(p,{el:els[i]})).filter(p=>p.el&&!has(A,p));
+  const pair=ok=>come.forEach(p=>{ if(p.was) return; const c=gone.filter(q=>!q.used&&ok(q,p)).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]; if(c){ c.used=true; p.was=c; } });
+  pair((q,p)=>q.ch===p.ch); pair((q,p)=>low(q.ch)===low(p.ch)&&/p/i.test(q.ch+p.ch)); /* a pawn that promotes */
+  gone.filter(q=>!q.used).forEach(q=>{ const u=els[0].cloneNode(); u.setAttribute('href','#'+(low(q.ch)?'b':'w')+q.ch.toLowerCase()); u.setAttribute('transform',T(q).replace(/px/g,'')); els[0].before(u); go(u,[{opacity:1},{opacity:1,offset:.55},{opacity:0}],ms,0,'both').onfinish=()=>u.remove(); });
+  come.forEach(p=>{ if(p.was){ ar.before(p.el); go(p.el,[{transform:T(p.was)},{transform:T(p)}],ms); } else go(p.el,[{opacity:0},{opacity:1}],ms); });
+  wrap.querySelectorAll('.hi').forEach(e=>go(e,[{opacity:0},{opacity:1}],ms*.6)); go(ar,[{opacity:0},{opacity:1}],180,ms-40); return !live; }
 
 
 let range=+(ls.get('kc-range')||0), gShow=40;
@@ -1503,29 +1519,38 @@ function renderReplay(g){
   list.innerHTML=lh;
   let at=keys.find(k=>mineP(k))||n; if(pendPly!==null){ at=Math.min(n,pendPly); pendPly=null; }
   const stage=[box.querySelector('.scrub'),box.querySelector('.steps2'),$('gCoach'),box.querySelector('.legend')].filter(Boolean), closeWhy=()=>{ $('gWhyBox').hidden=true; $('gWhyIn').innerHTML=''; stage.forEach(e=>{ e.hidden=false; }); };
-  let sayT=0, drag=false;
-  const show=i=>{ at=Math.max(0,Math.min(n,i)); if(!$('gWhyBox').hidden) closeWhy();
+  let sayT=0, preT=0, drag=false, first=true, grow=null;
+  /* a step is one move: the piece slides, then the arrows and the sentence follow. The card's height eases, so nothing below it jumps */
+  const STEP=260, card=$('gCoach'), fade=el=>{ if(!RM&&!first&&el.animate) el.animate([{opacity:.2},{opacity:1}],{duration:220,easing:'ease-out'}); };
+  const ease=fn=>{ const a=card.offsetHeight; if(grow) grow.cancel(); fn(); const b=card.offsetHeight; if(!RM&&!first&&!drag&&a&&a!==b&&card.animate) grow=card.animate([{height:a+'px',overflow:'hidden'},{height:b+'px',overflow:'hidden'}],{duration:220,easing:'ease-out'}); };
+  const show=i=>{ const was=at; at=Math.max(0,Math.min(n,i)); if(!$('gWhyBox').hidden) closeWhy(); const move=!first&&!drag&&at!==was;
     const m=byPly[at], uci=rp.ucis[at], c=cl&&at?cl[at-1]:'', you=at&&mineP(at);
     const bad=c&&'imxu'.includes(c);
     let arrow=null, threat=null;
     if(at&&rp.bm){ const b=rp.bm[at-1]; if(b&&b!=='-'&&b.slice(0,4)!==uci&&('oimxu'.includes(c||'-')||(m&&m.missedMate))) arrow=b; }
     else if(you&&bad&&m&&m.bu) arrow=m.bu;
     if(bad&&rp.bm&&at<n){ const t=rp.bm[at]; if(UCI.test(t||'')) threat=t; }
-    const draw=th=>{ let svg=boardSVG(rp.fens[at],uci||null,arrow,flip,bad?'var(--err-tint)':'var(--tint)','var(--q-B)',th,you?null:'var(--chance)');
-      if(c&&uci) svg=svg.replace('</svg>',badgeSVG(uci.slice(2,4),flip,c)+'</svg>'); $('gBoard').innerHTML=withCoords(svg,flip); };
-    const no=Math.ceil(at/2), white=at%2===1;
-    $('gMvNo').textContent=at?('Move '+no+(white?', White':', Black')+(you?', you':'')):'Start'; const ct=clockAt(g,at); if(ct) $('gMvNo').textContent+=' · '+(ct.used<90?ct.used+'s':mmss(ct.used))+' used, '+mmss(ct.left)+' left';
-    $('gSan').textContent=at?(white?no+'.':no+'…')+rp.sans[at-1]:'Start';
-    $('gQ').innerHTML=c&&Q[c]?`<span class="qpill"><b style="background:${Q[c].col}">${Q[c].glyph}</b>${Q[c].name}</span>`:'';
-    /* the number says who's better, before and after a slip. The sentence says what the move did */
-    const flagged=!!at&&(bad||(m&&m.who==='you')), over=/#$/.test(rp.sans[at-1]||''), E=$('gEval'); E.textContent=over?'Checkmate':(flagged?evalNum(rp.ev[at-1])+' → ':'')+evalNum(rp.ev[at]);
-    const put=()=>{ const t=at?coachAt(g,at):'Step through the game, or jump to a big moment.'; $('gSay').textContent=glue(t);
-      if(threat&&SHOWS.test(t)) draw(threat); };
-    draw(null); clearTimeout(sayT); if(!at||(rp.say&&rp.say[at]!==undefined)) put(); else sayT=setTimeout(()=>{ if(box.contains(E)) put(); },drag?90:0);
-    const own1=you&&flagged&&(rp.bm?UCI.test(rp.bm[at-1]||''):!!(m&&m.bu)), pzl=own1&&m&&m.who==='you'&&m.fen&&m.bu&&m.bu!==m.pu; $('gAct').hidden=!own1; $('gTry').hidden=!pzl; if(pzl) $('gTry').href='#puzzle-game-'+gdIdx+'-'+m.ply;
-    $('gCur').setAttribute('x1',x(at)); $('gCur').setAttribute('x2',x(at));
+    let svg=boardSVG(rp.fens[at],uci||null,arrow,flip,bad?'var(--err-tint)':'var(--tint)','var(--q-B)');
+    if(c&&uci) svg=svg.replace('</g></svg>',badgeSVG(uci.slice(2,4),flip,c)+'</g></svg>');
+    const B=$('gBoard'); B.innerHTML=withCoords(svg,flip); glide(B,rp.fens[at],flip,move?STEP:0);
+    const no=Math.ceil(at/2), white=at%2===1, flagged=!!at&&(bad||(m&&m.who==='you')), over=/#$/.test(rp.sans[at-1]||''), E=$('gEval'), ct=clockAt(g,at);
+    const own1=you&&flagged&&(rp.bm?UCI.test(rp.bm[at-1]||''):!!(m&&m.bu)), pzl=own1&&m&&m.who==='you'&&m.fen&&m.bu&&m.bu!==m.pu;
+    /* the number says who's better, before and after a slip. The sentence says what the move did. It's worked out after the slide, because on a phone that takes long enough to make the slide stutter */
+    const say=t=>ease(()=>{ $('gSay').textContent=glue(t); $('gSay').classList.remove('wait'); });
+    const put=()=>{ const t=at?coachAt(g,at):'Step through the game, or jump to a big moment.'; say(t);
+      if(threat&&SHOWS.test(t)){ const L=B.querySelector('.ar'), th=arrowSVG(threat,you?'var(--q-u)':'var(--chance)',1.9,flip); if(L&&th){ L.insertAdjacentHTML('afterbegin','<g>'+th+'</g>'); if(!RM&&!first&&!drag) L.firstChild.animate([{opacity:0},{opacity:1}],{duration:200,easing:'ease-out'}); } }
+      clearTimeout(preT); preT=setTimeout(()=>{ if(box.contains(E)&&!drag&&at<n) coachAt(g,at+1); },STEP+150); };
+    clearTimeout(sayT); clearTimeout(preT); const ready=!at||(rp.say&&rp.say[at]!==undefined);
+    ease(()=>{ $('gMvNo').textContent=at?('Move '+no+(white?', White':', Black')+(you?', you':'')):'Start'; if(ct) $('gMvNo').textContent+=' · '+(ct.used<90?ct.used+'s':mmss(ct.used))+' used, '+mmss(ct.left)+' left';
+      $('gSan').textContent=at?(white?no+'.':no+'…')+rp.sans[at-1]:'Start';
+      $('gQ').innerHTML=c&&Q[c]?`<span class="qpill"><b style="background:${Q[c].col}">${Q[c].glyph}</b>${Q[c].name}</span>`:'';
+      E.textContent=over?'Checkmate':(flagged?evalNum(rp.ev[at-1])+' → ':'')+evalNum(rp.ev[at]);
+      $('gAct').hidden=!own1; $('gTry').hidden=!pzl; if(pzl) $('gTry').href='#puzzle-game-'+gdIdx+'-'+m.ply; });
+    if(move){ [$('gSan'),$('gQ'),E,$('gMvNo')].forEach(fade); if(ready) fade($('gSay')); }
+    if(ready) put(); else { $('gSay').classList.add('wait'); sayT=setTimeout(()=>{ if(box.contains(E)) put(); },drag?90:move&&!RM?STEP+30:0); }
+    $('gCur').style.transition=move?'':'none'; $('gCur').style.transform='translateX('+x(at).toFixed(2)+'px)';
     $('gFirst').disabled=$('gPrev').disabled=at===0; $('gNext').disabled=at===n;
-    list.querySelectorAll('button').forEach(bn=>bn.setAttribute('aria-current',+bn.dataset.p===at));
+    list.querySelectorAll('button').forEach(bn=>bn.setAttribute('aria-current',+bn.dataset.p===at)); first=false;
   };
   const svgEl=box.querySelector('.graph');
   const fromEvt=e=>{ const r=svgEl.getBoundingClientRect(); if(r.width) show(Math.round((e.clientX-r.left)/r.width*n)); };
@@ -1835,7 +1860,7 @@ function whySteps(g,m){
 function playStep(wrap,mv,flip,fade){ if(RM||!wrap.animate) return; if(fade) wrap.animate([{opacity:.25},{opacity:1}],{duration:320,easing:'ease-out'}); if(!mv) return;
   const xy=q=>{ const f=q.charCodeAt(0)-97, r=+q[1]-1; return flip?[(7-f)*12.5,r*12.5]:[f*12.5,(7-r)*12.5]; }, [ax,ay]=xy(mv.slice(0,2)), [bx,by]=xy(mv.slice(2,4));
   const el=[...wrap.querySelectorAll('use')].find(u=>{ const t=(u.getAttribute('transform')||'').match(/translate\(([-\d.e]+),([-\d.e]+)\)/); return t&&Math.abs(t[1]-bx)<.1&&Math.abs(t[2]-by)<.1; }); if(!el) return;
-  const T=(x,y)=>'translate('+x+'px,'+y+'px) scale(.3125)'; el.parentNode.append(el);
+  const T=(x,y)=>'translate('+x+'px,'+y+'px) scale(.3125)'; wrap.querySelector('.ar').before(el);
   el.animate([{transform:T(ax,ay)},{transform:T(bx,by)}],{duration:420,delay:fade?320:60,easing:'cubic-bezier(.3,.1,.2,1)',fill:'backwards'}); }
 /* o.solved: the player just found the answer, so start from the board they're looking at. o.lead: a sentence before the first step */
 function mountWhy(box,g,m,flip,o){ o=o||{};
@@ -1847,8 +1872,8 @@ function mountWhy(box,g,m,flip,o){ o=o||{};
     wb.innerHTML=withCoords(boardSVG(x.fen,x.mv||null,x.a,flip,good?'var(--tint)':'var(--err-tint)',x.acol||null,x.b,x.bcol||null),flip).replace('class="board"','class="board big"').replace('aria-label="Board position"','aria-label="Board after this step"');
     wt.textContent=(at===0&&o.lead?o.lead+' ':'')+x.text; box.querySelector('.wn').textContent='Step '+(at+1)+' of '+steps.length;
     tabs.forEach((b,k)=>b.setAttribute('aria-pressed',parts[k]===x.part)); pv.disabled=!at; nx.disabled=at===steps.length-1;
-    if(was<0){ if(!o.solved||o.lead) playStep(wb,x.mv,flip,true); if(!RM&&box.animate) box.querySelector('.wx').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:520,delay:o.solved?250:0,easing:'ease-out',fill:'backwards'}); }
-    else if(was!==at){ playStep(wb,at===was-1?'':x.mv,flip,at!==was+1||steps[was].part!==x.part); if(!RM&&wt.animate) wt.animate([{opacity:0},{opacity:1}],{duration:320,easing:'ease-out'}); } };
+    if(was<0){ glide(wb,x.fen,flip,0); if(!o.solved||o.lead) playStep(wb,x.mv,flip,true); if(!RM&&box.animate) box.querySelector('.wx').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:520,delay:o.solved?250:0,easing:'ease-out',fill:'backwards'}); }
+    else if(was!==at){ const next=Math.abs(at-was)===1&&steps[was].part===x.part; glide(wb,x.fen,flip,next?420:0); if(!next) playStep(wb,x.mv,flip,true); if(!RM&&wt.animate) wt.animate([{opacity:0},{opacity:1}],{duration:320,easing:'ease-out'}); } };
   tabs.forEach((b,k)=>b.onclick=()=>show(steps.findIndex(x=>x.part===parts[k]))); pv.onclick=()=>show(at-1); nx.onclick=()=>show(at+1); show(0); return true; }
 /* ---- the coach line: one or two sentences on what a move does, for every move of a game ----
    The number next to it already says who's better, so these never do. Each claim is checked on the board. */
