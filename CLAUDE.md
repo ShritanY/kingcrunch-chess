@@ -30,6 +30,7 @@ Users get the update the next time they fully close and reopen the app.
 
 Search for these names rather than trusting line numbers.
 
+- `save`, `commit`, `take`, `hear`, `catchUp`, `follow`, `replaceState`: saving, with several tabs open. See the saving rule below.
 - `PHASES`, `SCHED`, `tasksFor`: the 4-phase training plan and the daily suggestions.
 - `renderLeak`, `findLeak`, `LEAKS`: the "Your biggest leak" card on Home. It counts mistake kinds across the 10 most recent reviewed games.
 - `renderHome`, `renderCard`, `bestOf`, `streak`, `playedOn`: Today screen, player card (its bottom-right corner shows the best rating in the class in use: `S.best` from chess.com stats, else the highest rating the app has seen), streak (days with at least one finished chess.com game).
@@ -65,6 +66,10 @@ Search for these names rather than trusting line numbers.
 - **Background work must not redraw a board in use.** `renderVisible()` skips the puzzle, opening, game, review and session screens on purpose. Redrawing them resets the user's progress.
 - **Ratings come from chess.com stats only.** A PGN's `WhiteElo`/`BlackElo` is the rating *before* that game, so it must not overwrite the stats rating.
 - **`S.hist` is for the graph only.** It holds the rating the API lists with each game, so the graph works from the first visit. Never show it as the current rating, the best rating or a gate value.
+- **Several tabs share one saved copy.** Never write `kc-coach-state` directly: change `S`, then call `save()`. It notes what this tab changed (`commit`), starts from what is stored now and puts those changes on top (`take`), so nothing another tab saved is undone. Other tabs hear through the `storage` event and again on focus and on each route. The bookkeeping lives in `S.tabs` (whose saves a copy holds), `S.epoch` (last restore) and `S.picked` (when the username was chosen); old saves and backups have none of these and still load. To swap in a whole other state (a restore or another player) use `replaceState`, never `S=…; save()`.
+- **`S.games` can change under you.** After any `await` or `save()`, find a game again with `S.games.indexOf(g)`; the object stays the same, its number may not. `keepPlace` moves this tab's `#game-N` links along, and `game-none` stands for a game that was removed in another tab.
+- **Removed games stay removed.** Removing or skipping a game puts it in `S.skipped` (`skip`, `unskip`, `skippedAt`), so no sync or review that was already running brings it back. Pasting it again on purpose does.
+- **Another tab can change the username.** A tab with a board in use (`IN_USE`) or a review running stays with its player and saves to `kc-state-<user>` (`away`) until the board is left. Don't sync or start background reviews while `away`.
 - **Retrying mistakes.** `S.retry.k` maps a puzzle key to `[clean solves in a row, next date]`: back in 3, 7 and 21 days after clean solves, tomorrow after a miss or a hint, fixed after the fourth. Today offers 5 a day (`RETRY_DAY`). `#puzzle-retry`, `#puzzle-game-3` and `#puzzle-game-3-24` (one mistake, by its `ply`) are fixed lists (`pzDeck`); extra practice on one that isn't due doesn't move its date.
 - **More than one move can be right.** In a puzzle from the player's own game, a move that isn't the review's pick goes to the engine (`pzJudge`) and counts if it costs under 5 points of win chance. If the engine can't run, it is not counted as a miss. Lichess puzzles have one answer.
 - **Phase goals follow the class in use** (`gateClass`): rapid, blitz or daily. Bullet players work toward rapid.

@@ -764,13 +764,120 @@ const GLYPH={puzzles:'i-tac',study:'k-book',play:'k-clock',review:'k-lens',endga
 const taskIcon=(kind,big)=>icon(taskArea(kind),big,GLYPH[kind]);
 const CK='<svg aria-hidden="true"><use href="#ck"/></svg>';
 
-let S={v:5,week:'standard',phase:1,topics:{},gates:{},days:{},ratings:[],games:[],focus:['tac']};
+const blank=()=>({v:5,week:'standard',phase:1,topics:{},gates:{},days:{},ratings:[],games:[],focus:['tac']});
+let S=blank();
 let ref=null, writing=false, pending=false, timer=null, dirty=false;
 const LSK='kc-coach-state';
-function load(raw){ if(raw&&typeof raw==='object') S=Object.assign({},S,JSON.parse(JSON.stringify(raw))); if(!S.days||typeof S.days!=='object') S.days={}; if(!Array.isArray(S.games)) S.games=[]; if(!Array.isArray(S.ratings)) S.ratings=[]; if(!S.topics||typeof S.topics!=='object') S.topics={}; if(!S.gates||typeof S.gates!=='object') S.gates={}; if(!Array.isArray(S.focus)||!S.focus.length) S.focus=['tac']; }
-{ const l=ls.get(LSK); if(l){ try{ load(JSON.parse(l)); }catch(e){} } }
-let saveWarned=false;
-function save(){ S.updatedAt=Date.now(); let ok=true; try{ localStorage.setItem(LSK,JSON.stringify(S)); }catch(e){ ok=false; } if(!ok&&!saveWarned){ saveWarned=true; setTimeout(()=>toast('This phone’s storage is full or blocked. Changes may not be saved.'),50); } if(!ref) return; dirty=true; clearTimeout(timer); timer=setTimeout(flush,600); }
+function tidy(){ if(!S.days||typeof S.days!=='object') S.days={}; if(!Array.isArray(S.games)) S.games=[]; if(!Array.isArray(S.ratings)) S.ratings=[]; if(!S.topics||typeof S.topics!=='object') S.topics={}; if(!S.gates||typeof S.gates!=='object') S.gates={}; if(!Array.isArray(S.focus)||!S.focus.length) S.focus=['tac']; }
+function load(raw){ if(raw&&typeof raw==='object') S=Object.assign({},S,JSON.parse(JSON.stringify(raw))); tidy(); }
+/* ---- saved data, shared by every open tab ----
+   Each tab works on its own copy, S, so a save must never write that copy blindly: it would undo what the other tabs saved.
+   commit() notes what this tab changed since its last save. take() starts from the copy that's stored now and puts this tab's changes on top.
+   Other tabs hear of a save through the storage event, or catch up when they're next looked at.
+   S.tabs counts the saves a copy holds, {tab: [saves, time]}. If a tab that hadn't heard of a change yet writes over it, the count shows it and the change is put back.
+   S.epoch is when a backup was last restored. Nothing saved before that is mixed into it.
+   S.skipped holds the games the player skipped or removed, {address or id: time}, so no tab reviews them again on its own. */
+const TAB=Math.random().toString(36).slice(2,9);
+let base=null, lastRaw=null, saves=0, unheard=[], away=false, kept=true, saveWarned=false, freshT=null;
+const copyOf=x=>x===undefined?x:JSON.parse(JSON.stringify(x)), alike=(a,b)=>JSON.stringify(a)===JSON.stringify(b), isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const parseState=raw=>{ try{ const V=JSON.parse(raw); return isMap(V)?V:null; }catch(e){ return null; } }, userOf=V=>String(V&&V.user||'').toLowerCase();
+const MERGED=['games','ratings','tabs','epoch','updatedAt'], SETS=/^(focus|pz\.seen)$/, COUNTS=/^(op\..+\.(clean|tries)|retry\.d\..+|pz\.days\..+)$/;
+const byDay=rs=>{ const m=Object.create(null); (Array.isArray(rs)?rs:[]).forEach(r=>{ if(r&&r.d) m[r.d]=Object.assign(m[r.d]||{},r); }); return m; };
+/* every name a game goes by. Very old saves have neither a link nor a key. */
+function tagsOf(g){ const t=gameIds(g); if(g.key) t.push(g.key); return t.length?t:[[g.d,g.vs,g.res,g.side,g.tc,g.opening,g.review].join('|')]; }
+function finder(gs){ const m=new Map(); gs.forEach(g=>tagsOf(g).forEach(t=>{ if(!m.has(t)) m.set(t,g); })); return g=>{ const t=tagsOf(g).find(t=>m.has(t)); return t===undefined?null:m.get(t); }; }
+/* when the player skipped or removed this game, or 0 */
+function skippedAt(V,g){ const sk=V.skipped||{}, t=tagsOf(g); return Object.keys(sk).reduce((a,k)=>t.includes(k)||t.includes(gid(k))?Math.max(a,sk[k]):a,0); }
+function skip(g){ const t=Date.now(); S.skipped=Object.assign({},S.skipped); tagsOf(g).forEach(k=>{ S.skipped[k]=t; }); }
+function unskip(g){ const at=skippedAt(S,g), t=tagsOf(g); if(!at) return; S.skipped=Object.assign({},S.skipped); Object.keys(S.skipped).forEach(k=>{ if(S.skipped[k]===at||t.includes(k)||t.includes(gid(k))) delete S.skipped[k]; }); } /* skip() marks all of a game's names with one time */
+/* what turns a into b, one entry per value */
+function changes(a,b,p,out){ new Set(Object.keys(a).concat(Object.keys(b))).forEach(k=>{ if(k==='__proto__'||(!p.length&&MERGED.includes(k))) return;
+    const x=a[k], y=b[k], q=p.concat(k), had=Array.isArray(x)?x:[];
+    if(isMap(y)) changes(isMap(x)?x:{},y,q,out);
+    else if(alike(x,y)) return;
+    else if(SETS.test(q.join('.'))&&Array.isArray(y)) out.push({p:q,add:y.filter(v=>!had.includes(v)),rm:had.filter(v=>!y.includes(v))});
+    else out.push({p:q,a:x,b:copyOf(y)}); });
+  return out; }
+const began=new WeakMap(); /* when the review that made a game started */
+function gameChanges(was,now,out){ const inWas=finder(was), inNow=finder(now);
+  now.forEach(g=>{ const x=inWas(g); if(!x){ out.push({g:copyOf(g),add:true,from:began.get(g)||Date.now()}); return; } if(alike(x,g)) return;
+    const set={}; new Set(Object.keys(x).concat(Object.keys(g))).forEach(k=>{ if(!alike(x[k],g[k])) set[k]=[x[k],copyOf(g[k])]; }); out.push({g:x,set}); });
+  was.forEach(x=>{ if(!inNow(x)) out.push({g:x,del:true}); }); return out; }
+function changesIn(a,b){ return gameChanges(a.games,b.games,changes(byDay(a.ratings),byDay(b.ratings),['ratings'],changes(a,b,[],[]))); }
+/* put changes on top of V. Where V has changed the same value too, the later change wins. */
+function putOn(V,ops,later){ V.ratings=byDay(V.ratings);
+  const plus=(n,a,b)=>Array.isArray(b)?b.map((v,i)=>((n||[])[i]||0)+v-((a||[])[i]||0)):(n||0)+b-(a||0);
+  const set=(at,k,a,b)=>{ if(!later&&!alike(at[k],a)) return; if(b===undefined) delete at[k]; else at[k]=copyOf(b); };
+  ops.forEach(o=>{
+    if(o.g){ const t=tagsOf(o.g), x=V.games.find(g=>tagsOf(g).some(k=>t.includes(k)));
+      if(o.del) V.games=V.games.filter(g=>g!==x);
+      else if(o.set){ if(x) Object.keys(o.set).forEach(k=>set(x,k,...o.set[k])); }
+      else if(x) Object.assign(x,copyOf(o.g)); else if(skippedAt(V,o.g)<=o.from) V.games.push(copyOf(o.g));
+      return; }
+    let at=V; o.p.slice(0,-1).forEach(k=>{ at=isMap(at[k])?at[k]:(at[k]={}); }); const k=o.p.at(-1);
+    if(o.add){ const l=Array.isArray(at[k])?at[k]:[]; at[k]=l.filter(v=>!o.rm.includes(v)).concat(o.add.filter(v=>!l.includes(v))); }
+    else if(o.b!==undefined&&COUNTS.test(o.p.join('.'))) at[k]=plus(at[k],o.a,o.b);
+    else set(at,k,o.a,o.b); });
+  V.ratings=Object.values(V.ratings); }
+const KEEP_MS=2*864e5; /* two days */
+function commit(){ const ops=changesIn(base,S); if(!ops.length) return false; const t=Date.now();
+  unheard=unheard.filter(c=>c.t>t-KEEP_MS/2).concat({n:++saves,t,ops}); S.updatedAt=t;
+  S.tabs=Object.assign({},S.tabs,{[TAB]:[saves,t]}); Object.keys(S.tabs).forEach(k=>{ if(!(S.tabs[k][1]>t-KEEP_MS)) delete S.tabs[k]; });
+  base=copyOf(S); return true; }
+/* V is a copy another tab stored. fresh: S now has something new from it. owed: V lacks a change of ours. */
+function take(V,isStored){ commit();
+  const e=V.epoch||0, mine=S.epoch||0, has=isMap(V.tabs)?V.tabs:{}, own=S.tabs||{}, n=(t,k)=>t[k]?t[k][0]:0; if(e<mine) return {owed:true};
+  const owed=unheard.filter(c=>e>mine?c.t>e:c.n>n(has,TAB));
+  const fresh=e>mine||Object.keys(has).some(k=>k!==TAB&&n(has,k)>n(own,k)&&(isStored||has[k][1]>Date.now()-KEEP_MS))||(isStored&&Object.keys(own).every(k=>n(has,k)>=n(own,k)));
+  if(!fresh) return {owed:owed.length>0};
+  const was=S.games, find=finder(was), used=new Set(), N=Object.assign(blank(),V); if(!Array.isArray(N.games)) N.games=[];
+  owed.forEach(c=>putOn(N,c.ops,c.t>=(V.updatedAt||0)));
+  N.tabs=Object.assign({},has,own[TAB]?{[TAB]:own[TAB]}:{}); N.updatedAt=Math.max(V.updatedAt||0,...owed.map(c=>c.t));
+  /* a game that's already here stays the same object: a review in progress or the board on screen may be holding it */
+  N.games=N.games.map(g=>{ const o=find(g); if(!o||used.has(o)) return g; used.add(o); if(!alike(o,g)){ Object.keys(o).forEach(k=>{ if(!(k in g)) delete o[k]; }); Object.assign(o,g); delete o._rp; } return o; });
+  const task=curName==='session'?tasksFor(today())[sessI]:null;
+  S=N; tidy(); ME=userOf(S); base=copyOf(S); lastRaw=null; keepPlace(was,task);
+  clearTimeout(freshT); freshT=setTimeout(()=>{ if(curName==='welcome'&&S.user&&location.hash!=='#welcome') route(); else renderVisible(); },0);
+  return {fresh:true,owed:owed.length>0}; }
+/* another tab added or removed games, so their numbers moved: keep this tab's links on the games they meant */
+function keepPlace(was,task){
+  if(task){ const k=tasksFor(today()).findIndex(x=>x[0]===task[0]&&x[2]===task[2]); if(k>=0) sessI=k; }
+  if(was.every((g,i)=>S.games[i]===g)) return;
+  const fix=s=>String(s).replace(/\bgame-(\d+)/,(m,i)=>{ const k=was[+i]?S.games.indexOf(was[+i]):-1; return 'game-'+(k<0?'none':k); });
+  pzFrom=fix(pzFrom); opFrom=fix(opFrom); pzAngle=fix(pzAngle); if(pzDeck) pzDeck.a=fix(pzDeck.a);
+  if(gdIdx!==null){ const k=S.games.indexOf(was[gdIdx]); gdIdx=k<0?'none':k; $('gdDel').hidden=k<0; }
+  ['gTry','gdRetry'].forEach(id=>{ const a=$(id); if(a&&a.hasAttribute('href')) a.setAttribute('href',fix(a.getAttribute('href'))); });
+  if(fix(location.hash)!==location.hash) history.replaceState(null,'',fix(location.hash)); }
+/* Is the stored copy another player's? S.picked is when a username was chosen, and the latest choice stands: 1 means follow it, -1 means ours is newer and goes back in place. */
+function otherPlayer(V){ return !S.user||!V||!V.user||userOf(V)===userOf(S)?0:(V.picked||0)>=(S.picked||0)?1:-1; }
+/* this player's stored copy. It's under their own name when another tab has moved on to a different player. */
+function stored(){ let key=LSK, raw=ls.get(LSK); if(raw===lastRaw) return {key,raw,V:null}; let V=parseState(raw); const o=otherPlayer(V);
+  if(o>0){ key='kc-state-'+userOf(S); raw=ls.get(key); V=parseState(raw); } return {key,raw,V:o<0?null:V}; }
+function write(key){ const raw=JSON.stringify(S); kept=true; try{ localStorage.setItem(key,raw); }catch(e){ kept=false; } if(kept) lastRaw=raw; else if(!saveWarned){ saveWarned=true; setTimeout(()=>toast('This phone’s storage is full or blocked. Changes may not be saved.'),50); } }
+function save(){ const changed=commit(), at=stored(), other=at.raw!==lastRaw, r=other&&at.V?take(at.V,true):{}; away=at.key!==LSK;
+  if(r.fresh&&!r.owed) lastRaw=at.raw; else if(changed||other||!kept) write(at.key);
+  if(!ref) return; dirty=true; clearTimeout(timer); timer=setTimeout(flush,600); }
+function hear(raw,isStored){ if(!raw||raw===lastRaw) return; const V=parseState(raw); if(!V) return; const r=take(V,isStored); if(isStored&&r.fresh&&!r.owed) lastRaw=raw; else save(); }
+/* boards another tab must not pull away from the player */
+const IN_USE=['puzzle','open','game','review','session'];
+function catchUp(){ const raw=ls.get(LSK); if(raw===lastRaw) return; const V=parseState(raw); if(!V) return;
+  const o=otherPlayer(V); if(o){ save(); if(o>0&&curName&&!IN_USE.includes(curName)&&!reviewing){ follow(); route(); } return; }
+  away=false; hear(raw,true); }
+/* Another tab changed the username. This one goes along once no board is in use. Until then its saves go to the first player's own copy. */
+function follow(){ const raw=ls.get(LSK), V=parseState(raw); if(!V) return; S=blank(); load(V); inStep(raw); newPlayer(); readInbox(); toast('Switched to '+(S.display||S.user)+' in your other tab'); setTimeout(()=>pull(false),0); }
+/* S is exactly what's stored: nothing of this tab's is waiting */
+function inStep(raw){ base=copyOf(S); lastRaw=raw; unheard=[]; away=false; }
+/* nothing on screen or waiting may carry over from one player to the next */
+function newPlayer(){ ME=(S.user||'').toLowerCase(); queue=[]; qTotal=0; qDone=0; bgWait=null; lastTry=0; lastErr=''; gdIdx=null; viewPhase=S.phase; pz=null; pzDeck=null; pzAngle=''; pzBusy=false; pzLoadN++; hideToast(); }
+/* put a whole new state in place: a restored backup, or another player's. The player being replaced keeps their data under their own name. */
+function replaceState(next,restored){ save(); const raw=ls.get(LSK), old=parseState(raw), who=userOf(old)||(ls.get('kc-last-user')||'').toLowerCase(), user=userOf(next);
+  if(old&&who&&user&&who!==user) ls.set('kc-state-'+who,raw);
+  S=blank(); load(next); if(restored){ S.epoch=Date.now(); S.tabs={}; } inStep(null); if(restored) S.tabs[TAB]=[++saves,Date.now()]; S.updatedAt=S.picked=Date.now(); write(LSK); }
+addEventListener('storage',e=>{ if(e.key==='kc-inbox'){ if(!away){ readInbox(); renderVisible(); } return; }
+  if(e.key===LSK){ if(otherPlayer(parseState(e.newValue))) catchUp(); else { away=false; hear(e.newValue,e.newValue===ls.get(LSK)); } }
+  else if(away&&e.key==='kc-state-'+userOf(S)) hear(e.newValue,e.newValue===ls.get(e.key)); });
+addEventListener('focus',()=>catchUp()); addEventListener('pageshow',e=>{ if(e.persisted) catchUp(); }); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) catchUp(); });
+{ const l=ls.get(LSK); if(l){ try{ load(JSON.parse(l)); }catch(e){} } inStep(l); }
 async function flush(){ timer=null; if(writing){pending=true;return;} writing=true; dirty=false;
   try{ await ref.set(JSON.parse(JSON.stringify(S))); }catch(e){ dirty=true; toast('Saved on this phone, sync paused'); }
   writing=false; if(pending){pending=false;flush();} }
@@ -924,7 +1031,7 @@ function renderHome(){
   if(nT) box.append(trailRow('<span class="ico played">'+CK+'</span>','Played '+nT+(nT===1?' game':' games'),wld(pToday),'→',()=>{ location.hash='day-'+t; }));
   else box.append(trailRow('<span class="ico wait"><svg aria-hidden="true"><use href="#k-clock"/></svg></span>','Time for a game','Play on chess.com, then review it here','Play →',()=>{ window.open('https://www.chess.com/play/online','_blank','noopener'); },true));
   const lens='<span class="ico none"><svg aria-hidden="true"><use href="#k-lens"/></svg></span>', R3={W:'Win',L:'Loss',D:'Draw'};
-  if(typeof inbox!=='undefined') [...inbox].filter(it=>iso(new Date(it.end*1000))===t&&!(S.skipped||{})[it.url]).forEach(it=>{
+  if(typeof inbox!=='undefined') visibleInbox().filter(it=>iso(new Date(it.end*1000))===t).forEach(it=>{
     const busy=typeof bgUrl!=='undefined'&&bgUrl===it.url;
     box.append(trailRow(lens,R3[it.res]+' vs '+it.vs,busy?'Crunching…':'Waiting to review',busy?'':'Review →',()=>{ if(busy){ bgWait={url:it.url,done:idx=>{ gdFrom='home'; location.hash='game-'+idx; }}; toast('Almost done. It opens when ready.'); return; } queue=[]; qTotal=0; reviewItem(it); }));
   });
@@ -966,7 +1073,7 @@ function renderSession(){
   chipLinks(body.querySelector('.chips'),taskLinks(kind));
   if(kind==='rush'){ const r=S.ratings.find(o=>o.d===t)||{}; body.insertAdjacentHTML('beforeend','<input class="field" id="rushIn" type="number" inputmode="numeric" placeholder="Your best score today" aria-label="Puzzle Rush score">'); if(r.rush) $('rushIn').value=r.rush; }
   if(kind==='reflect'){ body.insertAdjacentHTML('beforeend','<textarea class="field" id="noteIn" style="height:120px" placeholder="What cost you points this week, and one thing to focus on next" aria-label="Weekly reflection"></textarea>'); $('noteIn').value=(S.notes&&S.notes[t])||''; }
-  if(kind==='study'&&pk){ const b=document.createElement('button'); b.type='button'; b.className='quiet'; b.style.textAlign='left'; b.textContent='I know this topic now. Mark it learned in my plan'; b.onclick=()=>{ S.topics[S.phase+'-'+pk.k]=true; save(); toast('Marked as learned in your plan'); renderSession(); }; body.append(b); }
+  if(kind==='study'&&pk){ const b=document.createElement('button'); b.type='button'; b.className='quiet'; b.style.textAlign='left'; b.textContent='I know this topic now. Mark it learned in my plan'; const tk=S.phase+'-'+pk.k; b.onclick=()=>{ S.topics[tk]=true; save(); toast('Marked as learned in your plan'); renderSession(); }; body.append(b); }
   const left=pr.filter(o=>!m[o.i]&&o.i!==sessI).length;
   $('sessDone').textContent= isDone?'Back to today':left?'Finished, next task':'Finished';
   $('sessSkip').hidden=false; $('sessSkip').textContent= isDone?'Undo':left?'Do this later':'Not now';
@@ -1237,7 +1344,7 @@ function retryMark(key,clean){ const b=retryBox(), t=today(), r=b.k[key], due=!r
   return b.k[key][1]; }
 /* a set list to work through: today's retries, or the mistakes from one game */
 let pzDeck=null;
-const isDeck=a=>a==='retry'||/^game-\d+(-\d+)?$/.test(a); /* game-3: every mistake in that game. game-3-24: just the one at ply 24 */
+const isDeck=a=>a==='retry'||/^game-(\d+|none)(-\d+)?$/.test(a); /* game-3: every mistake in that game. game-3-24: just the one at ply 24. game-none: that game was removed in another tab */
 function gamePuzzles(g){ return ownPuzzles().filter(p=>p.g===g); }
 function deckOf(a){ return {a,n:0,ok:0,did:0,list:a==='retry'?retryList().slice(0,retryLeft()):(([,i,p])=>gamePuzzles(S.games[+i]).filter(x=>!p||x.m.ply===+p))(a.split('-'))}; }
 function pzTitle(a){ if(a==='retry') return 'Your mistakes'; if(isDeck(a)) return 'This game'; const t=PZ_T.find(x=>x[0]===a); return t?t[1]:a.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()); }
@@ -1576,8 +1683,8 @@ async function rateGame(g,rb){
   try{ await engine(); }catch(e){ rb.disabled=false; rb.textContent=g.cl?'Re-check this game':'Rate every move'; pb.hidden=true; toast('The engine couldn’t start on this device'); return; }
   try{
     const c=new Chess(); rp.sans.forEach(m=>c.move(m));
-    await buildReview(c,g.side||'w',{keep:g,step:i=>{ bar.style.width=((i+1)/rp.sans.length*100).toFixed(0)+'%'; rb.textContent='Rating move '+Math.ceil((i+1)/2)+' of '+Math.ceil(rp.sans.length/2); },check:(j,n)=>{ rb.textContent='Checking key moments '+Math.round((j+1)/n*100)+'%'; }});
-    delete g._rp; toast('Review updated');
+    const r=await buildReview(c,g.side||'w',{keep:g,user:S.user,step:i=>{ bar.style.width=((i+1)/rp.sans.length*100).toFixed(0)+'%'; rb.textContent='Rating move '+Math.ceil((i+1)/2)+' of '+Math.ceil(rp.sans.length/2); },check:(j,n)=>{ rb.textContent='Checking key moments '+Math.round((j+1)/n*100)+'%'; }});
+    delete g._rp; toast(r.gone?'You removed this game in another tab':'Review updated');
   }catch(e){ rb.disabled=false; rb.textContent=g.cl?'Re-check this game':'Rate every move'; pb.hidden=true; toast('Rating stopped. Try again.'); }
   if(wake) wake.release().catch(()=>{});
   const gi=S.games.indexOf(g); if(location.hash==='#game-'+gi) renderGame(gi);
@@ -1593,7 +1700,8 @@ function momentRow(g,m,go){ const you=m.who==='you', q=(g.cl&&Q[g.cl[m.ply]])||n
   const [x,y]=evalsOf(g,m); top[0].textContent=m.move; top[1].textContent=x===null||y===null?'':evalNum(x)+' → '+evalNum(y); b.querySelector('.cs').textContent=glue(firstSentence(momentSay(g,m))||(you?'A better move was there.':'Their slip gave you a chance.')); if(you&&go&&typeof m.t==='number'){ const tk=document.createElement('span'); tk.className='mono foot'; tk.textContent='You spent '+secs(m.t)+', with '+mmss(m.l)+' left.'; b.querySelector('.ct').append(tk); } if(go) b.onclick=go; else b.disabled=true; return b; }
 function renderGame(idx){
   const g=S.games[idx]; if(!g){ location.hash='games'; return; } gdIdx=idx;
-  if(g.fresh){ delete g.fresh; save(); }
+  if(g.fresh){ delete g.fresh; save(); idx=S.games.indexOf(g); if(idx<0){ location.hash='games'; return; } gdIdx=idx; }
+  $('gdDel').hidden=false;
   $('gdHead').textContent=(g.res==='W'?'Win':g.res==='L'?'Loss':'Draw')+' vs '+(g.vs||'opponent');
   const dt=D(g.d); $('gdSub').textContent=[DAYS[dayIdx(dt)]+' '+fmtD(dt),g.tc,g.opening].filter(Boolean).join(', ');
   $('gdAcc').textContent=typeof g.ccAcc==='number'?'chess.com accuracy '+g.ccAcc.toFixed(1):g.acc?'Accuracy '+g.acc:'';
@@ -1632,7 +1740,7 @@ function renderGame(idx){
   $('gdDone').textContent=gdFrom==='home'?'Back to today':gdFrom==='plan'?'Back to plan':/^day-/.test(gdFrom)?'Back to that day':'Back to games';
 }
 $('gdDone').onclick=()=>{ location.hash=gdFrom; };
-$('gdDel').onclick=()=>{ const idx=gdIdx; if(idx===null) return; const removed=S.games.splice(idx,1)[0]; save(); location.hash='games'; toast('Game removed',()=>{ S.games.splice(idx,0,removed); save(); renderGames(); }); };
+$('gdDel').onclick=()=>{ const idx=gdIdx, removed=S.games[idx]; if(!removed) return; S.games.splice(idx,1); skip(removed); save(); location.hash='games'; toast('Game removed',()=>{ unskip(removed); if(!finder(S.games)(removed)) S.games.splice(Math.min(idx,S.games.length),0,removed); save(); renderGames(); }); };
 
 
 let pool=null, engReady=null, engKind='', waitQ=[], poolCap=3;
@@ -1717,7 +1825,8 @@ document.querySelectorAll('#sidePick button').forEach(b=>b.onclick=()=>{ forcedS
 btn.onclick=()=>{ forcedSide=null; start(); };
 $('pgnIn').addEventListener('paste',()=>{ setTimeout(()=>{ if(!reviewing && /\d\.\s*\S/.test($('pgnIn').value)){ forcedSide=null; start(); } },60); });
 $('pgnIn').addEventListener('input',()=>{ if(msg.classList.contains('err')) say(''); });
-function start(again){ if(reviewing) return; reviewGame().catch(()=>{ finish('',false); if(!again){ say('Restarting the engine'); setTimeout(()=>start(true),300); } else say('The review stopped. Try once more.',true); }); }
+/* asked: when the game was picked. Removing it in another tab after that wins, even while the engine is still starting. */
+function start(again,asked){ if(reviewing) return; asked=asked||Date.now(); reviewGame(asked).catch(e=>{ finish('',false); if(e&&e.message==='user changed'){ $('pgnIn').value=''; crunchOff(); return; } if(!again){ say('Restarting the engine'); setTimeout(()=>start(true,asked),300); } else say('The review stopped. Try once more.',true); }); }
 /* The crunch: while a review runs, the cookie is eaten bite by bite. What's left is the key moments. */
 let crunchNext=false, cMax=0, crunched=null; /* crunched: the game the done screen is about */
 function crunchBite(n){ [...$('cookie').children].forEach((x,i)=>x.classList.toggle('on',i===n)); }
@@ -2076,7 +2185,7 @@ async function recheck(rows,side,ms,onStep){
   }
   rows.forEach((r,k)=>{ r.cls=moveClass(Object.assign({},r,{prevDrop:k?rows[k-1].drop:0})); });
 }
-async function reviewGame(){
+async function reviewGame(asked){
   const raw=$('pgnIn').value.trim();
   if(!raw){ say('Paste a game first',true); $('pgnIn').focus(); return; }
   if(typeof Chess==='undefined'){ say('Couldn’t load the board library. Check your connection.',true); return; }
@@ -2091,8 +2200,10 @@ async function reviewGame(){
   say('Starting engine');
   try{ await engine(); }catch(e){ finish('The engine couldn’t start on this device.',true); return; }
   const total=Math.ceil(moves.length/2);
-  const {entry,dup}=await buildReview(c,side,{pgn:raw,step:i=>{ crunchTo((i+1)/moves.length*.9); say('Move '+Math.min(total,Math.floor(i/2)+1)+' of '+total); },check:(j,n)=>{ crunchTo(.9+(j+1)/n*.1); say('Checking key moments '+Math.round((j+1)/n*100)+'%'); },say:t=>{ say(t); crunchTo(1); }});
+  const {entry,dup,gone}=await buildReview(c,side,{pgn:raw,user:S.user,asked,step:i=>{ crunchTo((i+1)/moves.length*.9); say('Move '+Math.min(total,Math.floor(i/2)+1)+' of '+total); },check:(j,n)=>{ crunchTo(.9+(j+1)/n*.1); say('Checking key moments '+Math.round((j+1)/n*100)+'%'); },say:t=>{ say(t); crunchTo(1); }});
   $('pgnIn').value=''; finish('');
+  if(gone&&!qTotal){ crunchOff(); say('You removed this game while it was being reviewed, so it wasn’t saved.'); return; }
+  if(gone){ crunchNext=queue.length>0; afterReview(); return; }
   if(dup) toast('Already in your log, updated');
   crunched=entry; crunchDone(entry,total);
   /* part of 'Review all', or the player has left this screen: carry on without waiting for a tap */
@@ -2108,7 +2219,7 @@ function isLogged(set,url,uuid){ return set.has(gid(url))||(!!uuid&&set.has(Stri
 function inboxOf(url){ if(!url||typeof inbox==='undefined') return null; const k=gid(url); return inbox.find(x=>gid(x.url)===k||(x.uuid&&x.uuid.toLowerCase()===k))||null; }
 function ccOf(url,k){ const it=inboxOf(url); return it&&it.cc&&typeof it.cc[k]==='number'?it.cc[k]:undefined; }
 async function buildReview(c,side,prog,link){
-  prog=prog||{};
+  prog=prog||{}; const t0=prog.asked||Date.now();
   const h=c.header(), moves=c.history({verbose:true});
   const ms=moves.length>120?300:500, g=new Chess(); if(h.SetUp==='1'&&h.FEN) g.load(h.FEN);
   const sg=side==='w'?1:-1, total=Math.ceil(moves.length/2);
@@ -2137,14 +2248,19 @@ async function buildReview(c,side,prog,link){
   const reason=REASONS.concat(['Won cleanly']).includes(out.reason)?out.reason:(res==='W'?'Won cleanly':'Missed tactic');
   const entry={d:prog.d||localDate(h),vs:opp,tc:facts.timeControl,res,side,opening:facts.opening,reason,lesson:String(out.lesson||'').slice(0,160),review:String(out.review).replace(/\*\*/g,'').replace(/!/g,'.').replace(/^\s*[—–•-]\s*/gm,''),link:link||h.Link||'',cls:(inboxOf(link||h.Link)||{}).cls||classOf(h.TimeControl),
     acc:facts.yourAccuracy,ccAcc:ccOf(link||h.Link,0),ccOpp:ccOf(link||h.Link,1),bl:blunders.length,mv:moves.map(x=>x.san).join(' '),cl:rows.map(r=>r.cls).join(''),bm:rows.map(r=>r.bu||'-').join(' '),ev:[rows[0]?rows[0].beforeU:0].concat(rows.map(r=>r.afterU)).map(v=>Math.max(-10000,Math.min(10000,Math.round(v)))).join(','),moments:moments.map(m=>({ply:m._r.i,who:m.who,move:m.move,evalBefore:m.evalBefore,evalAfter:m.evalAfter,best:m.best,line:m.line,missedMate:m.missedMate,fen:m.fen,pu:m.pu,bu:m.bu,ru:m._r.reply||'',why:m.why||'',k:m.k||''}))};
+  catchUp(); /* this took a while: another tab may have saved since */
   if(prog.user&&prog.user!==S.user) throw new Error('user changed');
+  if(K&&!S.games.includes(K)) return {entry:K,gone:true};
   stampClock(entry,prog.pgn,h.TimeControl); if(K&&K.ck){ entry.ck=K.ck; entry.ci=K.ci; stampClock(entry); }
   if(K){ ['d','vs','tc','res','side','opening','link','cls'].forEach(k=>{ entry[k]=K[k]; }); Object.keys(entry).forEach(k=>{ K[k]=entry[k]; }); save(); return {entry:K,dup:true}; }
   entry.key=entry.link||[entry.d,entry.vs,entry.res,moves.length,moves.slice(0,8).map(x=>x.san).join('')].join('|');
   { const it=inboxOf(entry.link); if(it&&it.uuid) entry.uuid=it.uuid; const g0=gid(entry.link); if(!entry.uuid&&/-/.test(g0)) entry.uuid=g0; if(it&&/-/.test(g0)) entry.link=it.url; }
+  if(skippedAt(S,entry)>t0) return {entry,gone:true}; /* skipped or removed while this was running: it stays out */
+  unskip(entry); began.set(entry,t0);
   const ids=new Set(gameIds(entry));
   const same=x=>(x.key||x.link)===entry.key||gameIds(x).some(k=>ids.has(k));
   const dup=S.games.some(same);
+  if(dup&&prog.quiet) return {entry:S.games.find(same),dup}; /* another tab got there first */
   S.games=S.games.filter(x=>!same(x));
   S.games.push(entry); if(S.games.length>300) S.games=S.games.slice(-300);
   [...S.games].sort((a,b)=>a.d<b.d?1:-1).slice(40).forEach(x=>{ delete x.mv; delete x.ev; delete x.cl; delete x.bm; delete x.ck; });
@@ -2168,6 +2284,7 @@ function renderScreen(sc){
   ({welcome:()=>{},open:()=>renderOpenings(sc.id),puzzle:()=>renderPuzzle(sc.id),day:()=>renderDay(sc.id),home:renderHome,games:renderGames,plan:()=>{ renderPlan(); if(xReady) renderAccount(); },routine:renderRoutine,session:()=>{ if(!sessPinned) sessI=sessFirst(); renderSession(); },game:()=>renderGame(sc.id),review:()=>{ if(!reviewing&&!crunchNext){ crunchOff(); say(''); $('sidePick').hidden=true; btn.hidden=false; } }})[sc.name]();
 }
 function route(){
+  catchUp(); if(away&&!reviewing&&!IN_USE.includes(screenOf(location.hash.slice(1)||'home').name)) follow();
   const sc=S.user?screenOf(location.hash.slice(1)||'home'):{name:'welcome',id:null}, next=$('s-'+sc.name);
   if(sc.name==='review'&&curName&&curName!=='review') reviewFrom=TABS.includes(curName)?curName:'games';
   if(sc.name==='game'&&TABS.includes(curName)) gdFrom=curName;
@@ -2205,7 +2322,7 @@ let dataReady; const dataP=new Promise(r=>dataReady=r); setTimeout(()=>dataReady
 Promise.all([fontsReady,dataP]).then(settle);
 
 /* background updates refresh lists, never a board the player is using */
-function renderVisible(){ if(!cur) return; const sc=screenOf(location.hash.slice(1)||'home'); if(['puzzle','open','game','review','session'].includes(sc.name)) return; renderScreen(sc); }
+function renderVisible(){ if(!cur) return; const sc=screenOf(location.hash.slice(1)||'home'); if(IN_USE.includes(sc.name)) return; renderScreen(sc); }
 if(window.claude) $('bkSave').hidden=true;
 window.addEventListener('error',e=>{ toast('Something went wrong: '+(e.message||'unknown')); });
 let lastDay=today();
@@ -2215,14 +2332,14 @@ $('bkCopy').onclick=()=>{ const txt=JSON.stringify(S); const done=()=>{ S.lastBa
   const p=navigator.clipboard&&navigator.clipboard.writeText(txt); if(p) p.then(done,()=>{ $('bkIn').value=txt; $('bkIn').select(); toast('Select the text and copy it'); }); else { $('bkIn').value=txt; $('bkIn').select(); } };
 $('bkSave').onclick=()=>{ const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='crunch-chess-backup-'+today()+'.json'; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); S.lastBackup=today(); save(); renderPlan(); };
 $('bkRestore').onclick=()=>{ const raw=$('bkIn').value.trim(); if(!raw){ toast('Paste a backup first'); return; }
-  try{ const d=JSON.parse(raw); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; const old=JSON.stringify(S);
-    const who={user:S.user,display:S.display,pull:S.pull};
-    S={v:5,week:'standard',phase:1,topics:{},gates:{},days:{},ratings:[],games:[],focus:['tac']}; load(d); if(!S.user&&who.user) Object.assign(S,who); save(); $('bkIn').value=''; if(typeof afterRestore==='function') afterRestore(); renderVisible();
-    toast('Restored',()=>{ S=JSON.parse(old); save(); if(typeof afterRestore==='function') afterRestore(); renderVisible(); }); }catch(e){ toast('That backup couldn’t be read'); } };
+  try{ const d=JSON.parse(raw); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; save(); const old=copyOf(S);
+    replaceState(d.user?d:Object.assign({},d,{user:S.user,display:S.display,pull:S.pull}),true); const put=copyOf(S); $('bkIn').value=''; afterRestore(); renderVisible();
+    toast('Restored',()=>{ save(); const since=userOf(S)===userOf(old)?changesIn(put,S):[]; replaceState(old,true); if(since.length){ putOn(S,since,false); save(); } afterRestore(); renderVisible(); }); }catch(e){ toast('That backup couldn’t be read'); } };
 /* ---- chess.com live games (standalone build) ---- */
 var API='https://api.chess.com/pub/player/';
 var pulling=false, pullAgain=false, lastTry=0, lastErr='', inbox=[], queue=[], qTotal=0, qDone=0, curItem=null;
-try{ inbox=JSON.parse(ls.get('kc-inbox')||'[]'); }catch(e){ inbox=[]; }
+function readInbox(){ try{ inbox=JSON.parse(ls.get('kc-inbox')||'[]'); }catch(e){ inbox=[]; } }
+readInbox();
 ME=(S.user||'').toLowerCase(); if(S.user&&!ls.get('kc-last-user')) ls.set('kc-last-user',S.user);
 
 async function getJSON(url,tries){
@@ -2269,14 +2386,14 @@ function relTime(ms){ const m=Math.round((Date.now()-ms)/60000); if(m<1) return 
 function setSync(txt){ const el=$('syncLine'); if(!el) return; el.innerHTML=''; const sp=document.createElement('span'); sp.textContent=txt+' '; const b=document.createElement('button'); b.type='button'; b.className='quiet'; b.style.padding='0'; b.style.textDecoration='underline'; b.textContent='Check now'; b.onclick=()=>pull(true); el.append(sp,b); }
 
 async function pull(force){
-  if(!S.user) return;
+  if(!S.user||away) return;
   if(pulling){ if(force) pullAgain=true; return; }
   const last=+ls.get('kc-pulled')||0;
   if(!force&&Date.now()-last<60e3){ setSync('Updated '+relTime(last)+'.'); return; }
   /* a failed sync waits a minute too, or redrawing Games would retry it in a tight loop. Check now still forces one. */
   if(!force&&lastErr&&Date.now()-lastTry<60e3){ setSync(lastErr); return; }
   pulling=true; pullAgain=false; lastTry=Date.now(); lastErr=''; setSync('Checking chess.com…');
-  const who=S.user, gone=()=>S.user!==who, stale=new Error('user changed');
+  const who=S.user, gone=()=>{ catchUp(); return away||S.user!==who; }, stale=new Error('user changed');
   try{
     const st=await getJSON(API+encodeURIComponent(who)+'/stats'); if(gone()) throw stale;
     const ar=await getJSON(API+encodeURIComponent(who)+'/games/archives'); if(gone()) throw stale;
@@ -2326,8 +2443,9 @@ async function pull(force){
     else { lastErr=e&&e.code===404?'chess.com doesn’t know “'+S.user+'”. Check it in Plan.':e&&e.code===410?'That chess.com account is closed.':'Couldn’t reach chess.com. You can still paste a game.'; setSync(lastErr); }
   }finally{ pulling=false; if(pullAgain&&S.user){ pullAgain=false; setTimeout(()=>pull(true),0); return; } renderVisible(); bgReview(); }
 }
-function inboxRefresh(){ const logged=loggedIds(); inbox=inbox.filter(x=>!isLogged(logged,x.url,x.uuid)); ls.set('kc-inbox',JSON.stringify(inbox)); }
-function visibleInbox(){ const sk=S.skipped||{}; return inbox.filter(x=>!sk[x.url]); }
+function inboxRefresh(){ const logged=loggedIds(), n=inbox.length; inbox=inbox.filter(x=>!isLogged(logged,x.url,x.uuid)); if(inbox.length<n&&!away) ls.set('kc-inbox',JSON.stringify(inbox)); }
+const isSkipped=it=>skippedAt(S,{link:it.url,uuid:it.uuid})>0;
+function visibleInbox(){ return inbox.filter(it=>!isSkipped(it)); }
 function renderInbox(){
   inboxRefresh();
   const box=$('inbox'), list=$('inboxList'); if(!box) return;
@@ -2347,31 +2465,32 @@ function renderInbox(){
     row.append(b,x); list.append(row);
   });
 }
-function reviewItem(it){ curItem=it; crunchNext=true; crunchOn(); $('pgnIn').value=it.pgn; forcedSide=it.side; if(location.hash!=='#review') location.hash='review'; setTimeout(()=>start(),120); }
+function reviewItem(it,asked){ asked=asked||Date.now(); curItem=it; crunchNext=true; crunchOn(); $('pgnIn').value=it.pgn; forcedSide=it.side; if(location.hash!=='#review') location.hash='review'; setTimeout(()=>start(false,asked),120); }
 function afterReview(){
   setTimeout(bgReview,1500);
-  inboxRefresh();
-  if(queue.length){ qDone++; toast('Reviewed '+qDone+' of '+qTotal); const n=queue.shift(); setTimeout(()=>reviewItem(n),600); return; }
+  inboxRefresh(); { const logged=loggedIds(); queue=queue.filter(it=>!isSkipped(it)&&!isLogged(logged,it.url,it.uuid)); }
+  if(queue.length){ qDone++; toast('Reviewed '+qDone+' of '+qTotal); const n=queue.shift(), t=Date.now(); setTimeout(()=>reviewItem(n,t),600); return; }
   if(qTotal){ qTotal=0; qDone=0; location.hash='games'; toast('All caught up'); return; }
   /* a background review may have added a newer game while the done screen was open */
-  const at=S.games.indexOf(crunched); gdFrom='games'; location.hash='game-'+(at<0?S.games.length-1:at);
+  const at=S.games.indexOf(crunched); gdFrom='games'; location.hash=at<0?'games':'game-'+at;
 }
 $('revAll').onclick=()=>{ if(bgBusy){ toast('Already reviewing these. They’ll show up in Games.'); return; } const items=[...visibleInbox()].sort((a,b)=>a.end-b.end); if(!items.length) return; qTotal=items.length; qDone=0; queue=items.slice(1); reviewItem(items[0]); };
 
 /* New chess.com games get reviewed on their own while the app is open, newest first */
 var bgBusy=false, bgUrl=null, bgWait=null;
 async function bgReview(){
-  if(bgBusy||!S.user||typeof Chess==='undefined') return; bgBusy=true;
+  if(bgBusy||!S.user||away||typeof Chess==='undefined') return; bgBusy=true;
   try{
     for(;;){
-      if(reviewing||document.hidden) break;
+      if(reviewing||away||document.hidden) break;
       const it=[...visibleInbox()].filter(x=>x.end>=Date.now()/1000-3*86400).sort((a,b)=>b.end-a.end)[0]; if(!it) break;
-      const c=new Chess();
+      const asked=Date.now(), c=new Chess();
       if(!c.load_pgn(cleanPgn(it.pgn),{sloppy:true})||c.history().length<2){ S.skipped=Object.assign({},S.skipped,{[it.url]:Date.now()}); save(); continue; }
       try{ await engine(); }catch(e){ break; }
       bgUrl=it.url; renderInbox();
-      let r=null; try{ r=await buildReview(c,it.side,{quiet:true,pgn:it.pgn,d:iso(new Date(it.end*1000)),user:S.user},it.url); }catch(e){ r=null; }
+      let r=null; try{ r=await buildReview(c,it.side,{quiet:true,asked,pgn:it.pgn,d:iso(new Date(it.end*1000)),user:S.user},it.url); }catch(e){ r=null; }
       bgUrl=null; if(!r) break;
+      if(r.gone){ if(bgWait&&bgWait.url===it.url) bgWait=null; inbox=inbox.filter(x=>x.url!==it.url); continue; }
       inbox=inbox.filter(x=>x.url!==it.url); inboxRefresh(); renderVisible();
       const idx=S.games.indexOf(r.entry);
       if(bgWait&&bgWait.url===it.url){ const w=bgWait; bgWait=null; w.done(idx); }
@@ -2380,29 +2499,30 @@ async function bgReview(){
   }finally{ bgBusy=false; bgUrl=null; renderInbox(); }
 }
 
-function afterRestore(){ ME=(S.user||'').toLowerCase(); if(S.user) ls.set('kc-last-user',S.user); inbox=[]; ls.set('kc-inbox','[]'); ls.set('kc-pulled','0'); if(S.user) pull(true); }
+function afterRestore(){ newPlayer(); if(S.user) ls.set('kc-last-user',S.user); inbox=[]; ls.set('kc-inbox','[]'); ls.set('kc-pulled','0'); if(S.user) pull(true); }
 
 /* account + onboarding */
 function renderAccount(){ $('acUser').textContent=S.display||S.user||''; document.querySelectorAll('#pullSeg button').forEach(b=>b.setAttribute('aria-pressed',(S.pull||'rapid')===b.dataset.p)); }
 document.querySelectorAll('#pullSeg button').forEach(b=>b.onclick=()=>{ S.pull=b.dataset.p; save(); renderAccount(); pull(true); });
-$('acChange').onclick=()=>{ $('wUser').value=S.display||S.user||''; S.user=null; save(); location.hash='welcome'; route(); };
+$('acChange').onclick=()=>{ $('wUser').value=S.display||S.user||''; location.hash='welcome'; };
 $('wRestore').onclick=()=>{ $('wBk').hidden=false; $('wRestore').hidden=true; $('wBk').focus(); };
 $('wGo').onclick=async()=>{
   const name=$('wUser').value.trim().replace(/^@/,''), msg=$('wMsg'); msg.className='mono foot';
   if(!/^[A-Za-z0-9_-]{3,25}$/.test(name)){ msg.textContent='That doesn’t look like a chess.com username.'; msg.className='mono err'; return; }
-  const bk=$('wBk').value.trim();
-  if(bk){ try{ const d=JSON.parse(bk); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; S={v:5,week:'standard',phase:1,topics:{},gates:{},days:{},ratings:[],games:[],focus:['tac']}; load(d); }catch(e){ msg.textContent='That backup couldn’t be read.'; msg.className='mono err'; return; } }
+  const bk=$('wBk').value.trim(); let d=null;
+  if(bk){ try{ d=JSON.parse(bk); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; }catch(e){ msg.textContent='That backup couldn’t be read.'; msg.className='mono err'; return; } }
   $('wGo').disabled=true; msg.textContent='Looking you up…';
   let prof=null;
   try{ prof=await getJSON(API+encodeURIComponent(name.toLowerCase())); }
   catch(e){ $('wGo').disabled=false; msg.className='mono err'; msg.textContent=e&&e.code===404?'chess.com has no player called “'+name+'”.':e&&e.code===410?'That chess.com account is closed.':e&&e.message==='timeout'?'chess.com is taking too long to answer. Try again in a moment.':'Couldn’t reach chess.com. Check your connection and try again.'; return; }
   const pretty=(prof&&prof.url&&prof.url.split('/').pop())||name;
-  const nu=name.toLowerCase(), prevU=ls.get('kc-last-user');
-  if(prevU&&prevU!==nu&&!bk){ ls.set('kc-state-'+prevU,JSON.stringify(S)); const back=ls.get('kc-state-'+nu);
-    S={v:5,week:'standard',phase:1,topics:{},gates:{},days:{},ratings:[],games:[],focus:['tac']}; if(back){ try{ load(JSON.parse(back)); }catch(e){} }
-    inbox=[]; ls.set('kc-inbox','[]'); }
+  const nu=name.toLowerCase(), prevU=(ls.get('kc-last-user')||'').toLowerCase(), as={user:nu,display:pretty,picked:Date.now()};
+  save(); /* another tab may have saved, or changed the username, while we looked this one up */
+  if(d) replaceState(Object.assign(d,as),true);
+  else if(userOf(S)!==nu&&(S.user||(prevU&&prevU!==nu))){ const now=parseState(ls.get(LSK)); replaceState(Object.assign(userOf(now)===nu?now:parseState(ls.get('kc-state-'+nu))||blank(),as)); }
+  if(d||userOf(S)!==prevU){ newPlayer(); inbox=[]; ls.set('kc-inbox','[]'); }
   ls.set('kc-last-user',nu);
-  S.user=nu; S.display=pretty; ME=S.user; if(!S.since) S.since=today(); save();
+  Object.assign(S,as); ME=nu; if(!S.since) S.since=today(); save();
   $('wGo').disabled=false; msg.textContent=''; $('wBk').value='';
   location.hash='home'; route(); ls.set('kc-pulled','0'); pull(true);
 };
