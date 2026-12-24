@@ -1678,7 +1678,7 @@ $('pgnIn').addEventListener('paste',()=>{ setTimeout(()=>{ if(!reviewing && /\d\
 $('pgnIn').addEventListener('input',()=>{ if(msg.classList.contains('err')) say(''); });
 function start(again){ if(reviewing) return; reviewGame().catch(()=>{ finish('',false); if(!again){ say('Restarting the engine'); setTimeout(()=>start(true),300); } else say('The review stopped. Try once more.',true); }); }
 /* The crunch: while a review runs, the cookie is eaten bite by bite. What's left is the key moments. */
-let crunchNext=false, cMax=0;
+let crunchNext=false, cMax=0, crunched=null; /* crunched: the game the done screen is about */
 function crunchBite(n){ [...$('cookie').children].forEach((x,i)=>x.classList.toggle('on',i===n)); }
 function crunchOn(){ $('s-review').classList.add('crunching'); $('crunch').hidden=false; $('cHead').textContent='Crunching your game'; $('cSub').textContent=''; $('cRows').innerHTML=''; $('cGo').hidden=true; cMax=0; $('cBar').style.width='0%'; crunchBite(0); }
 function crunchOff(){ $('s-review').classList.remove('crunching'); $('crunch').hidden=true; }
@@ -1946,7 +1946,7 @@ async function reviewGame(){
   const {entry,dup}=await buildReview(c,side,{pgn:raw,step:i=>{ crunchTo((i+1)/moves.length*.9); say('Move '+Math.min(total,Math.floor(i/2)+1)+' of '+total); },check:(j,n)=>{ crunchTo(.9+(j+1)/n*.1); say('Checking key moments '+Math.round((j+1)/n*100)+'%'); },say:t=>{ say(t); crunchTo(1); }});
   $('pgnIn').value=''; finish('');
   if(dup) toast('Already in your log, updated');
-  crunchDone(entry,total);
+  crunched=entry; crunchDone(entry,total);
   /* part of 'Review all', or the player has left this screen: carry on without waiting for a tap */
   if(qTotal||curName!=='review'){ $('cGo').hidden=true; crunchNext=queue.length>0; afterReview(); }
 }
@@ -2205,7 +2205,8 @@ function afterReview(){
   inboxRefresh();
   if(queue.length){ qDone++; toast('Reviewed '+qDone+' of '+qTotal); const n=queue.shift(); setTimeout(()=>reviewItem(n),600); return; }
   if(qTotal){ qTotal=0; qDone=0; location.hash='games'; toast('All caught up'); return; }
-  gdFrom='games'; location.hash='game-'+(S.games.length-1);
+  /* a background review may have added a newer game while the done screen was open */
+  const at=S.games.indexOf(crunched); gdFrom='games'; location.hash='game-'+(at<0?S.games.length-1:at);
 }
 $('revAll').onclick=()=>{ if(bgBusy){ toast('Already reviewing these. They’ll show up in Games.'); return; } const items=[...visibleInbox()].sort((a,b)=>a.end-b.end); if(!items.length) return; qTotal=items.length; qDone=0; queue=items.slice(1); reviewItem(items[0]); };
 
