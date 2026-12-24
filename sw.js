@@ -1,4 +1,4 @@
-const CACHE = 'chess-coach-v43';
+const CACHE = 'chess-coach-v44';
 const SHELL = [
   './',
   './index.html',
