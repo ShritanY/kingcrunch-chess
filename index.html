@@ -570,7 +570,8 @@ body{margin:0}
     <div class="headblock"><h1 id="gHead">Games</h1>
       <div class="seg" id="range"><button type="button" data-r="7">Week</button><button type="button" data-r="31">Month</button><button type="button" data-r="366">Year</button><button type="button" data-r="0">All</button></div></div>
     <div class="statline" id="stats"></div>
-    <p class="did" id="gNote" hidden>You’ve only played bullet lately, and Crunch Chess doesn’t review bullet: the moves come too fast to learn from. Play a 10-minute game and it shows up here to review.</p>
+    <p class="did" id="gNote" hidden></p>
+    <button class="btn sec" type="button" id="gBlitz" hidden>Review blitz too</button>
     <p class="did" id="gTrend" hidden></p>
     <p class="mono foot" id="gTop" hidden></p>
     <p class="mono foot" id="syncLine"></p>
@@ -578,7 +579,8 @@ body{margin:0}
     <div class="section" id="revdHead"><span>Reviewed</span><span id="revdN"></span></div>
     <div class="glist" id="gameList"></div>
     <div id="inbox" hidden style="display:flex;flex-direction:column;gap:12px">
-      <div class="section"><span>Waiting for review</span><button class="quiet" type="button" id="revAll" style="padding:0;color:var(--ink)">Review</button></div>
+      <div class="section"><span id="inboxHead">Waiting for review</span><button class="quiet" type="button" id="revAll" style="padding:0;color:var(--ink)">Review</button></div>
+      <p class="did" id="inboxNote" hidden></p>
       <div class="glist" id="inboxList"></div>
     </div>
     <div class="thumb"><a class="btn" href="#review">Review a game</a></div>
@@ -1503,12 +1505,26 @@ function renderGames(){ if(xReady){ renderInbox(); pull(false); }
   tl.hidden=!top; if(top) tl.textContent='Most losses come from: '+top[0].toLowerCase()+' ('+top[1]+' of '+losses.length+')';
   { const k=gateClass(), b=S.games.filter(g=>typeof g.bl==='number'&&(g.cls||classOf(g.tc))===k).sort((x,y)=>x.d<y.d?-1:1).map(g=>g.bl), av=a=>a.reduce((x,y)=>x+y,0)/a.length, A=b.slice(-5), B=b.slice(-10,-5), T=$('gTrend');
     T.hidden=B.length<3; if(B.length>2){ const x=av(A), y=av(B), d=x-y; T.textContent='You blundered '+x.toFixed(1)+' times a game over your last 5, '+(Math.abs(d)<.15?'about the same as before.':(d<0?'down':'up')+' from '+y.toFixed(1)+' in the '+B.length+' before that.'); } }
-  $('gNote').hidden=rc()!=='bullet';
+  { const w=whyEmpty(); $('gNote').textContent=NOTHING[w]?NOTHING[w](S.display||S.user):''; $('gNote').hidden=!NOTHING[w]; $('gBlitz').hidden=w!=='blitz'; }
   const gl=$('gameList'); gl.innerHTML=''; $('revdN').textContent=gs.length?gs.length+(gs.length===1?' game':' games'):'';
-  if(!gs.length){ gl.innerHTML=`<p class="empty mono">${S.games.length?'No games in this range':'Review your first game to start the log'}</p>`; return; }
+  if(!gs.length){ gl.innerHTML=`<p class="empty mono">${S.games.length?'No games in this range':'Nothing reviewed yet'+(!$('inbox').hidden?'. Pick one below':xReady&&visibleInbox().length?'. Today’s game is waiting on Today':'')}</p>`; return; }
   gs.slice(0,gShow).forEach(({g,idx})=>gl.append(gameRow(g,idx)));
   if(gs.length>gShow){ const mb=document.createElement('button'); mb.type='button'; mb.className='quiet'; mb.textContent='Show older games ('+(gs.length-gShow)+')'; mb.onclick=()=>{ gShow+=40; renderGames(); }; gl.append(mb); }
 }
+/* why there's nothing to review, and what to do about it. pull() works out S.none when chess.com answers. */
+const PLAY10='Play a 10-minute game and it shows up here to review.';
+const NOTHING={
+  none:u=>'chess.com has no games for '+u+' yet. '+PLAY10+' If that isn’t your username, change it in Plan.',
+  bullet:()=>'You’ve only played bullet lately, and Crunch Chess doesn’t review bullet: the moves come too fast to learn from. '+PLAY10,
+  variant:()=>'You’ve only played variants lately, and Crunch Chess only reviews standard chess. '+PLAY10,
+  both:()=>'You’ve only played bullet and variants lately, and Crunch Chess doesn’t review either. '+PLAY10,
+  blitz:()=>'Your latest games are blitz, and you’re set to rapid and slower. Add blitz and they show up here.',
+  other:()=>'Your latest games can’t be reviewed: they ended with no result or almost no moves. '+PLAY10,
+  done:()=>'You’ve skipped or removed the games that could be reviewed. '+PLAY10 };
+function whyEmpty(){ if(lastErr) return ''; /* couldn't reach chess.com: the line above says so, and we don't know what's there */
+  const w=S.none===undefined?(rc()==='bullet'?'bullet':''):S.none; if(w==='bullet') return w; if(S.games.length) return '';
+  return w||(S.none===''&&xReady&&!pulling&&!visibleInbox().length?'done':''); }
+$('gBlitz').onclick=()=>{ S.pull='all'; save(); renderAccount(); pull(true); };
 function gameRow(g,idx){
   {
     const dt=D(g.d), b=document.createElement('button'); b.type='button'; b.className='g';
@@ -2360,14 +2376,17 @@ const DRAW_CODES=['agreed','repetition','stalemate','insufficient','50move','tim
 const LOSS_CODES=['checkmated','timeout','resigned','lose','abandoned','kingofthehill','threecheck','bughousepartnerlose'];
 function resultFor(code){ return code==='win'?'W':DRAW_CODES.includes(code)?'D':LOSS_CODES.includes(code)?'L':null; }
 const isStandard=g=>!g.rules||g.rules==='chess';
-/* Rapid always. Blitz when the player asks ("Blitz too"), or when blitz or daily is the class they're coached on.
+/* Rapid and slower always, so daily too. Blitz when the player asks ("Blitz too"), or when it's the class they're coached on (cls).
    Bullet never: moves come too fast to learn from. */
-function wanted(g){
+function wanted(g,cls){
   if(!isStandard(g)) return false;
   const k=g.time_class||classOf(g.time_control);
-  if(k==='rapid') return true; if(k==='bullet'||!k) return false;
-  return (k==='blitz'&&S.pull==='all')||((S.rc==='blitz'||S.rc==='daily')&&k===S.rc);
+  return k==='rapid'||k==='daily'||(k==='blitz'&&(S.pull==='all'||(cls||S.rc)==='blitz'));
 }
+/* games given up before both sides have moved have nothing to review */
+const hasMoves=pgn=>(String(pgn||'').replace(/^\[.*\]\s*$/gm,'').replace(/\{[^}]*\}/g,'').match(/[a-hNBRQKO][a-h1-8xO=+#QRBN-]+/g)||[]).length>1;
+/* When there's nothing to review from the last two weeks, offer the OLDER most recent games instead, from the last MONTHS_BACK months the player played in */
+const OLDER=5, MONTHS_BACK=6, oldMonths={};
 /* Rapid if they play it (or have played nothing lately), else the class they play most. Only classes with a chess.com rating count. */
 function pickClass(st,counts){
   const has=k=>!!(st&&st['chess_'+k]&&st['chess_'+k].last&&st['chess_'+k].last.rating), played=Object.values(counts).some(Boolean);
@@ -2401,9 +2420,16 @@ async function pull(force){
     for(const m of (ar.archives||[]).slice(-2)){ const j=await getJSON(m); if(gone()) throw stale; (j.games||[]).forEach(g=>found.push(g)); }
     const me=who.toLowerCase(), cutoff=Date.now()/1000-14*86400, t=today();
     /* standard chess only: variants (King of the Hill, Three-check, ...) don't count anywhere */
-    const mine=found.filter(g=>isStandard(g)&&g.white&&g.black&&(g.white.username.toLowerCase()===me||g.black.username.toLowerCase()===me));
+    const isMine=g=>!!g.white&&!!g.black&&(g.white.username.toLowerCase()===me||g.black.username.toLowerCase()===me), kind=g=>isStandard(g)?g.time_class||classOf(g.time_control):'variant';
+    const mine=found.filter(g=>isStandard(g)&&isMine(g));
     const counts={}; mine.forEach(g=>{ const k=g.time_class||classOf(g.time_control); if(k) counts[k]=(counts[k]||0)+1; });
     const cls=pickClass(st,counts), rp=cls&&st['chess_'+cls].last;
+    const can=g=>wanted(g,rp&&rp.rating?cls:S.rc)&&!!resultFor((g.white.username.toLowerCase()===me?g.white:g.black).result)&&hasMoves(g.pgn);
+    let ok=mine.filter(can); const recent=ok.some(g=>g.end_time>=cutoff);
+    if(!recent) for(const m of (ar.archives||[]).slice(-MONTHS_BACK,-2).reverse()){ if(ok.length>=OLDER) break;
+      if(!oldMonths[m]){ setSync('Looking for older games…'); let j=null; try{ j=await getJSON(m); }catch(e){ if(ok.length) break; throw e; } if(gone()) throw stale; oldMonths[m]=(j.games||[]).filter(g=>isMine(g)&&!['bullet','variant'].includes(kind(g))); }
+      ok=ok.concat(oldMonths[m].filter(can)); }
+    ok.sort((a,b)=>b.end_time-a.end_time);
     /* the starting phase comes from rapid, else blitz. Daily ratings run higher and bullet says little, so those start at phase 1. */
     const pk=['rapid','blitz'].find(k=>st&&st['chess_'+k]&&st['chess_'+k].last&&st['chess_'+k].last.rating);
     if(pk) placeByRating(st['chess_'+pk].last.rating,pk); else if(st) S.placed=1;
@@ -2432,10 +2458,11 @@ async function pull(force){
       if(g.uuid&&!e.uuid) e.uuid=g.uuid; if(gid(e.link)!==gid(g.url)) e.link=g.url; if(!e.ck&&e.mv&&g.pgn) stampClock(e,g.pgn,g.time_control); if(!g.accuracies) return; const side=g.white.username.toLowerCase()===me?'white':'black', o=side==='white'?'black':'white';
       const a=g.accuracies[side], b=g.accuracies[o]; if(typeof a==='number'&&(e.ccAcc!==a||e.ccOpp!==b)){ e.ccAcc=a; e.ccOpp=b; ccN++; } });
     const logged=loggedIds();
-    inbox=mine.filter(g=>wanted(g)&&g.end_time>=cutoff&&!isLogged(logged,g.url,g.uuid)&&g.pgn&&resultFor((g.white.username.toLowerCase()===me?g.white:g.black).result))
-      .sort((a,b)=>b.end_time-a.end_time).slice(0,12)
+    { const all=found.filter(isMine), lately=all.filter(g=>g.end_time>=cutoff), k=new Set((lately.length?lately:all).map(kind));
+      S.none=recent||(ok.length&&!lately.length)?'':!all.length&&!ok.length?'none':k.has('blitz')&&S.pull!=='all'&&S.rc!=='blitz'?'blitz':['rapid','daily','blitz'].some(x=>k.has(x))?'other':k.has('bullet')?(k.has('variant')?'both':'bullet'):k.has('variant')?'variant':'other'; }
+    inbox=(recent?ok.filter(g=>g.end_time>=cutoff&&!isLogged(logged,g.url,g.uuid)).slice(0,12):ok.slice(0,OLDER).filter(g=>!isLogged(logged,g.url,g.uuid)))
       .map(g=>{ const side=g.white.username.toLowerCase()===me?'w':'b', you=side==='w'?g.white:g.black, opp=side==='w'?g.black:g.white;
-        return {url:g.url,uuid:g.uuid||'',pgn:g.pgn,end:g.end_time,tc:tcLabel(g.time_control),cls:g.time_class||classOf(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
+        return {url:g.url,uuid:g.uuid||'',pgn:g.pgn,end:g.end_time,old:recent?0:1,tc:tcLabel(g.time_control),cls:g.time_class||classOf(g.time_control),side,res:resultFor(you.result),vs:opp.username,cc:g.accuracies?[g.accuracies[side==='w'?'white':'black'],g.accuracies[side==='w'?'black':'white']]:null}; });
     ls.set('kc-inbox',JSON.stringify(inbox)); ls.set('kc-pulled',String(Date.now()));
     save(); setSync('Updated just now.');
   }catch(e){
@@ -2450,18 +2477,18 @@ function renderInbox(){
   inboxRefresh();
   const box=$('inbox'), list=$('inboxList'); if(!box) return;
   const t0=today(), vis=visibleInbox().filter(it=>iso(new Date(it.end*1000))!==t0); box.hidden=!vis.length; list.innerHTML='';
-  $('revAll').textContent=vis.length>1?'Review all '+vis.length:'Review';
+  $('revAll').textContent=vis.length>1?'Review all '+vis.length:'Review'; { const old=vis.length&&vis.every(it=>it.old); $('inboxHead').textContent=old?'Older games':'Waiting for review'; $('inboxNote').hidden=!old; $('inboxNote').textContent='Nothing to review from the last two weeks, so '+(vis.length===1?'here’s an older game.':'here are your most recent older games.'); }
   vis.forEach(it=>{
     const dt=new Date(it.end*1000), row=document.createElement('div'); row.className='g inb';
     const b=document.createElement('button'); b.type='button'; b.className='inb-main';
-    b.innerHTML=`<span class="date"><span>${DAYS[dayIdx(dt)].slice(0,3).toUpperCase()}</span><b>${String(dt.getDate()).padStart(2,'0')}</b></span><span class="t"><b></b><span class="mono"></span></span><span class="meta"><span class="mono ${it.res}"></span><span class="mono foot">Review</span></span>`;
-    b.querySelector('.t b').textContent='vs '+it.vs; b.querySelector('.t .mono').textContent=it.tc;
+    b.innerHTML=`<span class="date"><span>${(it.old?MONTHS[dt.getMonth()]:DAYS[dayIdx(dt)]).slice(0,3).toUpperCase()}</span><b>${String(dt.getDate()).padStart(2,'0')}</b></span><span class="t"><b></b><span class="mono"></span></span><span class="meta"><span class="mono ${it.res}"></span><span class="mono foot">Review</span></span>`;
+    b.querySelector('.t b').textContent='vs '+it.vs; b.querySelector('.t .mono').textContent=it.tc+(it.old&&dt.getFullYear()!==new Date().getFullYear()?', '+dt.getFullYear():'');
     b.querySelector('.meta .mono').textContent=it.res==='W'?'Win':it.res==='L'?'Loss':'Draw';
     if(it.url===bgUrl) b.querySelector('.meta .foot').textContent='Crunching…';
     b.onclick=()=>{ if(it.url===bgUrl){ bgWait={url:it.url,done:idx=>{ gdFrom='games'; location.hash='game-'+idx; }}; toast('Almost done. It opens when ready.'); return; } queue=[]; qTotal=0; reviewItem(it); };
     const x=document.createElement('button'); x.type='button'; x.className='inb-x'; x.setAttribute('aria-label','Skip this game');
     x.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-    x.onclick=()=>{ S.skipped=Object.assign({},S.skipped,{[it.url]:Date.now()}); save(); renderInbox(); toast('Skipped',()=>{ const k=Object.assign({},S.skipped); delete k[it.url]; S.skipped=k; save(); renderInbox(); }); };
+    x.onclick=()=>{ S.skipped=Object.assign({},S.skipped,{[it.url]:Date.now()}); save(); renderGames(); toast('Skipped',()=>{ const k=Object.assign({},S.skipped); delete k[it.url]; S.skipped=k; save(); renderGames(); }); };
     row.append(b,x); list.append(row);
   });
 }
