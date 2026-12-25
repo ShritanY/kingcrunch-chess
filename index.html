@@ -1050,7 +1050,10 @@ function mondayOf(d){ const x=new Date(d); x.setDate(x.getDate()-dayIdx(x)); ret
 function gamesOn(ds){ return S.games.map((g,idx)=>({g,idx})).filter(x=>x.g.d===ds); }
 
 
-let sessI=0, sessPinned=false;
+let sessI=0, sessPinned=false, sessTask=null; /* sessTask: the task on screen, and its day */
+/* Another tab can switch the week type while a task is on screen, so find the task again by name. Finishing one that isn't on today's list any more adds it, so the work still counts. */
+function sessFind(t,add){ if(!sessTask||sessTask.d!==t) return; const x=sessTask.x, l=tasksFor(t); sessI=l.findIndex(o=>o[0]===x[0]&&o[2]===x[2]);
+  if(sessI<0&&add){ const cur=Object.assign({},S.days[t]); cur.list=l.concat([x]).map(o=>o.slice()); cur.total=cur.list.length; S.days[t]=cur; sessI=l.length; } }
 function andList(a){ return a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a.at(-1); }
 /* what was done on a day, as a sentence: "puzzles and opening ideas" */
 function didText(ds){ const m=S.days[ds]||{}; return andList(practice(ds).filter(o=>m[o.i]).map(o=>o.x[0].toLowerCase())); }
@@ -1060,14 +1063,14 @@ function renderSession(){
   const pr=practice(t);
   if(sessI<0||sessI>=list.length||isAuto(list[sessI][2])) sessI=sessFirst(); if(sessI<0&&pr.length) sessI=pr[0].i;
   const did=didText(t); $('sessDid').textContent=did?'Done today: '+did+'.':'';
-  const body=$('sessBody'); body.innerHTML='';
+  const body=$('sessBody'); body.innerHTML=''; sessTask=null;
   if(!pr.length||(practiceDone(t)&&!sessPinned)){
     $('sessCount').textContent=pr.length?'Complete':'';
     body.innerHTML=`${icon('none',true)}<div class="headblock"><h1>${pr.length?'Practice done':'No practice today'}</h1><div class="mono foot">${pr.length?'Nice work. ':''}Your streak counts days you play on chess.com.</div></div>`;
     $('sessDid').textContent=''; if(did) body.querySelector('.mono').textContent='You did '+did+'. '+body.querySelector('.mono').textContent;
     $('sessDone').textContent='Back to today'; $('sessSkip').hidden=true; return;
   }
-  const [title,sub,kind]=list[sessI], pk=nextTopic().pick, isDone=!!m[sessI];
+  const [title,sub,kind]=list[sessI], pk=nextTopic().pick, isDone=!!m[sessI]; sessTask={d:t,x:list[sessI]};
   $('sessCount').textContent='Task '+(pr.findIndex(o=>o.i===sessI)+1)+' of '+pr.length;
   body.innerHTML=taskIcon(kind,true)+'<div class="headblock"><h1></h1><div class="mono foot"></div></div><div class="chips"></div>';
   body.querySelector('h1').textContent= kind==='study'&&pk ? pk.t[0] : title;
@@ -1081,7 +1084,7 @@ function renderSession(){
   $('sessSkip').hidden=false; $('sessSkip').textContent= isDone?'Undo':left?'Do this later':'Not now';
 }
 $('sessDone').onclick=()=>{
-  const t=today(), list=tasksFor(t), m=S.days[t]||{};
+  const t=today(); sessFind(t,true); const list=tasksFor(t), m=S.days[t]||{};
   if(!practice(t).length||(practiceDone(t)&&!sessPinned)){ location.hash='home'; return; }
   const kind=(list[sessI]||[])[2];
   if(kind==='rush'&&$('rushIn')&&$('rushIn').value){ const v=+$('rushIn').value; const old=S.ratings.find(o=>o.d===t)||{d:t}; S.ratings=S.ratings.filter(o=>o.d!==t).concat(Object.assign({},old,{d:t,rush:v})); save(); }
@@ -1091,7 +1094,7 @@ $('sessDone').onclick=()=>{
   const nx=list.findIndex((x,i)=>!S.days[t][i]&&!isAuto(x[2]));
   if(nx<0){ fadeSwap(()=>{ renderSession(); }); toast('Session complete'); } else { sessI=nx; fadeSwap(renderSession); }
 };
-$('sessSkip').onclick=()=>{ const t=today(), list=tasksFor(t), m=S.days[t]||{};
+$('sessSkip').onclick=()=>{ const t=today(); sessFind(t); const list=tasksFor(t), m=S.days[t]||{};
   if(m[sessI]){ toggleTask(t,sessI,list.length,false); sessPinned=true; renderSession(); return; } const order=list.map((_,i)=>(sessI+1+i)%list.length).filter(i=>!m[i]&&i!==sessI&&!isAuto(list[i][2])); sessPinned=false; if(order.length){ sessI=order[0]; fadeSwap(renderSession); } else location.hash='home'; };
 function fadeSwap(fn){ const b=$('sessBody'); if(RM){ fn(); return; } b.style.transition='opacity .25s cubic-bezier(.4,0,.9,.6)'; b.style.opacity='0'; setTimeout(()=>{ fn(); b.style.transition='none'; b.style.transform='translateY(10px)'; void b.offsetWidth; b.style.transition='opacity .5s cubic-bezier(.2,.7,.2,1),transform .5s cubic-bezier(.2,.7,.2,1)'; b.style.opacity='1'; b.style.transform='none'; },260); }
 
