@@ -771,7 +771,30 @@ let S=blank();
 let ref=null, writing=false, pending=false, timer=null, dirty=false;
 const LSK='kc-coach-state';
 function tidy(){ if(!S.days||typeof S.days!=='object') S.days={}; if(!Array.isArray(S.games)) S.games=[]; if(!Array.isArray(S.ratings)) S.ratings=[]; if(!S.topics||typeof S.topics!=='object') S.topics={}; if(!S.gates||typeof S.gates!=='object') S.gates={}; if(!Array.isArray(S.focus)||!S.focus.length) S.focus=['tac']; }
-function load(raw){ if(raw&&typeof raw==='object') S=Object.assign({},S,JSON.parse(JSON.stringify(raw))); tidy(); }
+function load(raw){ if(isMap(raw)) S=Object.assign({},S,clean(JSON.parse(JSON.stringify(raw)))); tidy(); }
+/* ---- checking saved data ----
+   Saved data and backups can be damaged or edited, so everything read back goes through clean(): at the start, from another tab, and in a restore.
+   It lists the form each field has. A value that doesn't fit is left out and the rest is kept, so one bad field never costs a player their games.
+   A field that isn't listed stays, because a newer version open in another tab may have saved it. So list every new field here, and never put saved text in innerHTML.
+   Names that start with _ are never saved, so they are dropped. */
+const isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const {clean,cleanInbox}=(()=>{
+  const plain=v=>v!==null&&typeof v==='object'?undefined:v, str=v=>v===null||typeof v==='string'?v:undefined, num=v=>v===null||typeof v==='number'?v:typeof v==='string'&&v.trim()&&isFinite(v)?+v:undefined;
+  const fits=r=>v=>v===null||(typeof v==='string'&&r.test(v))?v:undefined, day=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(D(v))?v:undefined, nums=n=>v=>Array.isArray(v)&&(!n||v.length===n)&&v.every(x=>typeof x==='number')?v:undefined;
+  const list=f=>v=>Array.isArray(v)?v.map(f).filter(x=>x!==undefined&&x!==null):undefined;
+  const map=(f,key)=>v=>{ if(!isMap(v)) return undefined; const o={}; Object.keys(v).forEach(k=>{ const x=k==='__proto__'||(key&&day(k)===undefined)?undefined:f(v[k]); if(x!==undefined) o[k]=x; }); return o; };
+  const form=t=>v=>{ if(!isMap(v)) return undefined; const o={}; Object.keys(v).forEach(k=>{ const x=k[0]==='_'?undefined:Object.hasOwn(t,k)?t[k](v[k]):v[k]; if(x!==undefined) o[k]=x; }); return o; };
+  const need=(f,...ks)=>v=>{ const o=f(v); return o&&ks.every(k=>o[k]!==undefined&&o[k]!==null)?o:undefined; };
+  const cls=fits(/^(rapid|blitz|daily|bullet)$/), res=fits(/^[WLD]$/), side=fits(/^[wb]$/), uci=fits(/^([a-h][1-8][a-h][1-8][qrbn]?|-)?$/i), phase=v=>[1,2,3,4].includes(num(v))?+v:undefined;
+  const moment=form({ply:num,who:str,move:str,evalBefore:plain,evalAfter:plain,best:str,line:str,missedMate:plain,fen:fits(/^([pnbrqk1-8]+\/){7}[pnbrqk1-8]+ [wb] (-|[kq]+) (-|[a-h][1-8]) \d+ \d+$/i),pu:uci,bu:uci,ru:uci,why:str,k:str,t:num,l:num});
+  const game=need(form({d:day,vs:str,tc:str,res,side,opening:str,reason:str,lesson:str,review:str,link:str,key:str,uuid:str,cls,acc:plain,ccAcc:num,ccOpp:num,bl:num,mv:str,cl:str,bm:str,ev:str,ck:str,ci:nums(2),fresh:plain,moments:list(moment)}),'d');
+  const tasks=v=>Array.isArray(v)&&v.every(x=>Array.isArray(x)&&x.every(y=>typeof y==='string'))?v:undefined;
+  return {
+    clean:form({v:num,week:fits(/^(standard|light)$/),phase,startPhase:phase,topics:map(plain),gates:map(plain),days:map(form({list:tasks,total:num}),true),games:list(game),
+      ratings:list(need(form({d:day,rapid:num,blitz:num,daily:num,bullet:num,puzzle:num,rush:num}),'d')),focus:list(str),notes:map(str),played:map(nums(3),true),hist:map(map(num,true)),best:map(num),skipped:map(num),tabs:map(nums(2)),
+      op:map(map(form({clean:num,tries:num}))),pz:form({days:map(nums()),seen:list(plain)}),retry:form({k:map(v=>Array.isArray(v)&&typeof v[0]==='number'&&typeof v[1]==='string'?v:undefined),d:map(num)}),
+      user:str,display:str,pull:fits(/^(rapid|all)$/),rc:cls,prov:plain,placed:plain,since:day,lastBackup:day,none:str,epoch:num,picked:num,updatedAt:num}),
+    cleanInbox:v=>list(need(form({url:str,uuid:str,pgn:str,end:num,tc:str,side,res,vs:str,cls,old:plain}),'url','pgn','end'))(v)||[] }; })();
 /* ---- saved data, shared by every open tab ----
    Each tab works on its own copy, S, so a save must never write that copy blindly: it would undo what the other tabs saved.
    commit() notes what this tab changed since its last save. take() starts from the copy that's stored now and puts this tab's changes on top.
@@ -781,8 +804,8 @@ function load(raw){ if(raw&&typeof raw==='object') S=Object.assign({},S,JSON.par
    S.skipped holds the games the player skipped or removed, {address or id: time}, so no tab reviews them again on its own. */
 const TAB=Math.random().toString(36).slice(2,9);
 let base=null, lastRaw=null, saves=0, unheard=[], away=false, kept=true, saveWarned=false, freshT=null;
-const copyOf=x=>x===undefined?x:JSON.parse(JSON.stringify(x)), alike=(a,b)=>JSON.stringify(a)===JSON.stringify(b), isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
-const parseState=raw=>{ try{ const V=JSON.parse(raw); return isMap(V)?V:null; }catch(e){ return null; } }, userOf=V=>String(V&&V.user||'').toLowerCase();
+const copyOf=x=>x===undefined?x:JSON.parse(JSON.stringify(x)), alike=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const parseState=raw=>{ try{ return clean(JSON.parse(raw))||null; }catch(e){ return null; } }, userOf=V=>String(V&&V.user||'').toLowerCase();
 const MERGED=['games','ratings','tabs','epoch','updatedAt'], SETS=/^(focus|pz\.seen)$/, COUNTS=/^(op\..+\.(clean|tries)|retry\.d\..+|pz\.days\..+)$/;
 const byDay=rs=>{ const m=Object.create(null); (Array.isArray(rs)?rs:[]).forEach(r=>{ if(r&&r.d) m[r.d]=Object.assign(m[r.d]||{},r); }); return m; };
 /* every name a game goes by. Very old saves have neither a link nor a key. */
@@ -836,7 +859,7 @@ function take(V,isStored){ commit();
   owed.forEach(c=>putOn(N,c.ops,c.t>=(V.updatedAt||0)));
   N.tabs=Object.assign({},has,own[TAB]?{[TAB]:own[TAB]}:{}); N.updatedAt=Math.max(V.updatedAt||0,...owed.map(c=>c.t));
   /* a game that's already here stays the same object: a review in progress or the board on screen may be holding it */
-  N.games=N.games.map(g=>{ const o=find(g); if(!o||used.has(o)) return g; used.add(o); if(!alike(o,g)){ Object.keys(o).forEach(k=>{ if(!(k in g)) delete o[k]; }); Object.assign(o,g); delete o._rp; } return o; });
+  N.games=N.games.map(g=>{ const o=find(g); if(!o||used.has(o)) return g; used.add(o); if(!alike(o,g)){ Object.keys(o).forEach(k=>{ if(!(k in g)) delete o[k]; }); Object.assign(o,g); replays.delete(o); } return o; });
   const task=curName==='session'?tasksFor(today())[sessI]:null;
   S=N; tidy(); ME=userOf(S); base=copyOf(S); lastRaw=null; keepPlace(was,task);
   clearTimeout(freshT); freshT=setTimeout(()=>{ if(curName==='welcome'&&S.user&&location.hash!=='#welcome') route(); else renderVisible(); },0);
@@ -920,7 +943,7 @@ function doneCount(ds){ const m=S.days[ds]||{}, l=tasksFor(ds), started=ds>=sinc
 function dayDone(ds){ const l=tasksFor(ds); if(!l.length) return false; if(l.every(x=>x[2]==='rest')) return ds>=since()&&ds<=today(); return doneCount(ds)>=l.length; }
 /* A day counts if you finished a game on chess.com (or reviewed one from that day) */
 function playedOn(ds){ const p=S.played&&S.played[ds]; if(p) return p; const gs=S.games.filter(g=>g.d===ds); if(!gs.length) return null; return [gs.filter(g=>g.res==='W').length,gs.filter(g=>g.res==='L').length,gs.filter(g=>g.res==='D').length]; }
-function nPlayed(p){ return p?p[0]+p[1]+p[2]:0; }
+function nPlayed(p){ return p?(+p[0]+ +p[1]+ +p[2])||0:0; }
 function streak(){ let n=0; const d=new Date(); if(!nPlayed(playedOn(iso(d)))) d.setDate(d.getDate()-1); while(nPlayed(playedOn(iso(d)))&&n<3000){n++;d.setDate(d.getDate()-1);} return n; }
 const isAuto=k=>k==='play'||k==='review'||k==='rest';
 function practice(ds){ return tasksFor(ds).map((x,i)=>({x,i})).filter(o=>!isAuto(o.x[2])); }
@@ -1528,10 +1551,11 @@ function whyEmpty(){ if(lastErr) return ''; /* couldn't reach chess.com: the lin
   const w=S.none===undefined?(rc()==='bullet'?'bullet':''):S.none; if(w==='bullet') return w; if(S.games.length) return '';
   return w||(S.none===''&&xReady&&!pulling&&!visibleInbox().length?'done':''); }
 $('gBlitz').onclick=()=>{ S.pull='all'; save(); renderAccount(); pull(true); };
+const resOf=g=>g.res==='W'||g.res==='L'?g.res:'D';
 function gameRow(g,idx){
   {
     const dt=D(g.d), b=document.createElement('button'); b.type='button'; b.className='g';
-    b.innerHTML=`<span class="date"><span>${DAYS[dayIdx(dt)].slice(0,3).toUpperCase()}</span><b>${String(dt.getDate()).padStart(2,'0')}</b></span><span class="t"><b></b><span class="mono"></span></span><span class="meta"><span class="mono ${g.res}"></span><span class="mono foot"></span></span>`;
+    b.innerHTML=`<span class="date"><span>${DAYS[dayIdx(dt)].slice(0,3).toUpperCase()}</span><b>${String(dt.getDate()).padStart(2,'0')}</b></span><span class="t"><b></b><span class="mono"></span></span><span class="meta"><span class="mono ${resOf(g)}"></span><span class="mono foot"></span></span>`;
     b.querySelector('.t b').textContent='vs '+(g.vs||'opponent');
     b.querySelector('.t .mono').textContent=g.opening||(MONTHS[dt.getMonth()]+' '+dt.getFullYear());
     const mt=b.querySelectorAll('.meta .mono'); mt[0].textContent=g.res==='W'?'Win':g.res==='L'?'Loss':'Draw'; mt[1].textContent=g.fresh?'New review':(g.tc||''); if(g.fresh) mt[1].classList.add('fresh');
@@ -1584,14 +1608,14 @@ function moveClass(r){
   if(d<2) return 'e'; if(d<5) return 'o'; if(d<10) return 'i'; if(d<20) return 'm'; return 'u';
 }
 
+const replays=new WeakMap(); /* kept beside the game, never in it: a game can come from a backup */
 function replayData(g){
-  if(g._rp) return g._rp;
+  if(replays.has(g)) return replays.get(g);
   if(!g.mv||!g.ev) return null;
   const sans=g.mv.split(' ').filter(Boolean), c=new Chess(), fens=[c.fen()], ucis=[''];
   for(const m of sans){ const r=c.move(m); if(!r) break; fens.push(c.fen()); ucis.push(r.from+r.to); }
   const ev=g.ev.split(',').map(Number), bm=g.bm?g.bm.split(' '):null;
-  Object.defineProperty(g,'_rp',{value:{sans,fens,ucis,ev,bm:bm&&bm.length>=sans.length?bm:null},enumerable:false,configurable:true,writable:true});
-  return g._rp;
+  const rp={sans,fens,ucis,ev,bm:bm&&bm.length>=sans.length?bm:null}; replays.set(g,rp); return rp;
 }
 function badgeSVG(sq,flip,code){
   const q=Q[code]; if(!q||!sq) return '';
@@ -1703,7 +1727,7 @@ async function rateGame(g,rb){
   try{
     const c=new Chess(); rp.sans.forEach(m=>c.move(m));
     const r=await buildReview(c,g.side||'w',{keep:g,user:S.user,step:i=>{ bar.style.width=((i+1)/rp.sans.length*100).toFixed(0)+'%'; rb.textContent='Rating move '+Math.ceil((i+1)/2)+' of '+Math.ceil(rp.sans.length/2); },check:(j,n)=>{ rb.textContent='Checking key moments '+Math.round((j+1)/n*100)+'%'; }});
-    delete g._rp; toast(r.gone?'You removed this game in another tab':'Review updated');
+    replays.delete(g); toast(r.gone?'You removed this game in another tab':'Review updated');
   }catch(e){ rb.disabled=false; rb.textContent=g.cl?'Re-check this game':'Rate every move'; pb.hidden=true; toast('Rating stopped. Try again.'); }
   if(wake) wake.release().catch(()=>{});
   const gi=S.games.indexOf(g); if(location.hash==='#game-'+gi) renderGame(gi);
@@ -2351,13 +2375,13 @@ $('bkCopy').onclick=()=>{ const txt=JSON.stringify(S); const done=()=>{ S.lastBa
   const p=navigator.clipboard&&navigator.clipboard.writeText(txt); if(p) p.then(done,()=>{ $('bkIn').value=txt; $('bkIn').select(); toast('Select the text and copy it'); }); else { $('bkIn').value=txt; $('bkIn').select(); } };
 $('bkSave').onclick=()=>{ const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='crunch-chess-backup-'+today()+'.json'; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); S.lastBackup=today(); save(); renderPlan(); };
 $('bkRestore').onclick=()=>{ const raw=$('bkIn').value.trim(); if(!raw){ toast('Paste a backup first'); return; }
-  try{ const d=JSON.parse(raw); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; save(); const old=copyOf(S);
+  try{ const o=JSON.parse(raw); if(!o||!Array.isArray(o.games)||typeof o.days!=='object') throw 0; const d=clean(o); save(); const old=copyOf(S);
     replaceState(d.user?d:Object.assign({},d,{user:S.user,display:S.display,pull:S.pull}),true); const put=copyOf(S); $('bkIn').value=''; afterRestore(); renderVisible();
     toast('Restored',()=>{ save(); const since=userOf(S)===userOf(old)?changesIn(put,S):[]; replaceState(old,true); if(since.length){ putOn(S,since,false); save(); } afterRestore(); renderVisible(); }); }catch(e){ toast('That backup couldn’t be read'); } };
 /* ---- chess.com live games (standalone build) ---- */
 var API='https://api.chess.com/pub/player/';
 var pulling=false, pullAgain=false, lastTry=0, lastErr='', inbox=[], queue=[], qTotal=0, qDone=0, curItem=null;
-function readInbox(){ try{ inbox=JSON.parse(ls.get('kc-inbox')||'[]'); }catch(e){ inbox=[]; } }
+function readInbox(){ try{ inbox=cleanInbox(JSON.parse(ls.get('kc-inbox')||'[]')); }catch(e){ inbox=[]; } }
 readInbox();
 ME=(S.user||'').toLowerCase(); if(S.user&&!ls.get('kc-last-user')) ls.set('kc-last-user',S.user);
 
@@ -2484,7 +2508,7 @@ function renderInbox(){
   vis.forEach(it=>{
     const dt=new Date(it.end*1000), row=document.createElement('div'); row.className='g inb';
     const b=document.createElement('button'); b.type='button'; b.className='inb-main';
-    b.innerHTML=`<span class="date"><span>${(it.old?MONTHS[dt.getMonth()]:DAYS[dayIdx(dt)]).slice(0,3).toUpperCase()}</span><b>${String(dt.getDate()).padStart(2,'0')}</b></span><span class="t"><b></b><span class="mono"></span></span><span class="meta"><span class="mono ${it.res}"></span><span class="mono foot">Review</span></span>`;
+    b.innerHTML=`<span class="date"><span>${(it.old?MONTHS[dt.getMonth()]:DAYS[dayIdx(dt)]).slice(0,3).toUpperCase()}</span><b>${String(dt.getDate()).padStart(2,'0')}</b></span><span class="t"><b></b><span class="mono"></span></span><span class="meta"><span class="mono ${resOf(it)}"></span><span class="mono foot">Review</span></span>`;
     b.querySelector('.t b').textContent='vs '+it.vs; b.querySelector('.t .mono').textContent=it.tc+(it.old&&dt.getFullYear()!==new Date().getFullYear()?', '+dt.getFullYear():'');
     b.querySelector('.meta .mono').textContent=it.res==='W'?'Win':it.res==='L'?'Loss':'Draw';
     if(it.url===bgUrl) b.querySelector('.meta .foot').textContent='Crunching…';
@@ -2540,7 +2564,7 @@ $('wGo').onclick=async()=>{
   const name=$('wUser').value.trim().replace(/^@/,''), msg=$('wMsg'); msg.className='mono foot';
   if(!/^[A-Za-z0-9_-]{3,25}$/.test(name)){ msg.textContent='That doesn’t look like a chess.com username.'; msg.className='mono err'; return; }
   const bk=$('wBk').value.trim(); let d=null;
-  if(bk){ try{ d=JSON.parse(bk); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; }catch(e){ msg.textContent='That backup couldn’t be read.'; msg.className='mono err'; return; } }
+  if(bk){ try{ d=JSON.parse(bk); if(!d||!Array.isArray(d.games)||typeof d.days!=='object') throw 0; d=clean(d); }catch(e){ msg.textContent='That backup couldn’t be read.'; msg.className='mono err'; return; } }
   $('wGo').disabled=true; msg.textContent='Looking you up…';
   let prof=null;
   try{ prof=await getJSON(API+encodeURIComponent(name.toLowerCase())); }
